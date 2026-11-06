@@ -12,9 +12,10 @@ import java.util.Map;
 public class DroolsConfig {
 
     public static final String BIZ_MISF_LOGIN = "MISF_LOGIN";
+    public static final String BIZ_MISF_OPERATION = "MISF_OPERATION";
     public static final String BIZ_ESERVICE_JD_LOGIN = "ESERVICE_JD_LOGIN";
-    public static final String ESERVICE_JD_OPERATION = "ESERVICE_JD_OPERATION";
-    public static final String LOGIN_RULES_KSESSION = "loginRulesKSession";
+    public static final String BIZ_ESERVICE_JD_OPERATION = "ESERVICE_JD_OPERATION";
+    public static final String LOG_RULES_KSESSION = "logRulesKSession";
 
     @Bean
     public KieContainer kieContainer() {
@@ -25,8 +26,10 @@ public class DroolsConfig {
     @Bean
     public Map<String, String> bizSessionNames() {
         Map<String, String> names = new HashMap<>();
-        names.put(BIZ_MISF_LOGIN, LOGIN_RULES_KSESSION);
-        names.put(BIZ_ESERVICE_JD_LOGIN, LOGIN_RULES_KSESSION);
+        names.put(BIZ_MISF_LOGIN, LOG_RULES_KSESSION);
+        names.put(BIZ_MISF_OPERATION, LOG_RULES_KSESSION);
+        names.put(BIZ_ESERVICE_JD_LOGIN, LOG_RULES_KSESSION);
+        names.put(BIZ_ESERVICE_JD_OPERATION, LOG_RULES_KSESSION);
         return names;
     }
 }

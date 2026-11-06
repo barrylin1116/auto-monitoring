@@ -1,6 +1,7 @@
 package com.twfhclife.autocollecting.listener;
 
 import com.twfhclife.autocollecting.config.CollectProperties.LogSource;
+import com.twfhclife.autocollecting.config.CollectProperties.PatternConfig;
 import com.twfhclife.autocollecting.kafka.TopicResolver;
 import com.twfhclife.autocollecting.model.LogEntry;
 import com.twfhclife.autocollecting.otlp.OtelLogEmitter;
@@ -16,6 +17,8 @@ import org.springframework.kafka.core.KafkaTemplate;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class KafkaTailerListener extends TailerListenerAdapter {
 
@@ -47,7 +50,7 @@ public class KafkaTailerListener extends TailerListenerAdapter {
         }
         try {
             ParsedLog parsed = LogLineParser.parse(line, source);
-            if (parsed == null || parsed.getBizName() == null) {
+            if (parsed == null) {
                 return;
             }
 
@@ -62,7 +65,25 @@ public class KafkaTailerListener extends TailerListenerAdapter {
             entry.setThread(parsed.getThread() != null ? parsed.getThread() : "");
             entry.setLogger(parsed.getLogger() != null ? parsed.getLogger() : "");
             entry.setMessage(parsed.getMessage());
-            entry.setBizName(parsed.getBizName());
+
+            // 解析 bizName：優先從 parsed 取得，若為 null 則嘗試透過 patterns 匹配
+            String resolvedBizName = parsed.getBizName();
+            if (resolvedBizName == null && source.getPatterns() != null) {
+                for (PatternConfig pc : source.getPatterns()) {
+                    if (!pc.isValid()) {
+                        continue;
+                    }
+                    Matcher matcher = Pattern.compile(pc.getPattern()).matcher(line);
+                    if (matcher.find()) {
+                        resolvedBizName = pc.getBizName();
+                        break;
+                    }
+                }
+            }
+            entry.setBizName(resolvedBizName);
+            if (entry.getBizName() == null) {
+                return;
+            }
 
             if (!telemetryProcessor.process(entry)) {
                 return;
@@ -74,7 +95,9 @@ public class KafkaTailerListener extends TailerListenerAdapter {
 
             Map<String, String> attributes;
             if (source.hasMapping()) {
-                attributes = ConfigurableLogMapper.map(source, entry.getMessage(), entry.getBizName());
+                // 當 bizName 已確定時，使用原始 line 作為訊息，因為 parsed.getMessage() 已被 linePattern 截斷
+                String messageForMapping = entry.getBizName() != null ? line : entry.getMessage();
+                attributes = ConfigurableLogMapper.map(source, messageForMapping, entry.getBizName());
                 if (attributes == null) {
                     return;
                 }

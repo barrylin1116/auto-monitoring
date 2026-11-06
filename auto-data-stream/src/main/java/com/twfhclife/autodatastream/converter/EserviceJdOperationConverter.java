@@ -12,7 +12,7 @@ public class EserviceJdOperationConverter implements BizDocumentConverter {
 
     @Override
     public String bizName() {
-        return DroolsConfig.ESERVICE_JD_OPERATION;
+        return DroolsConfig.BIZ_ESERVICE_JD_OPERATION;
     }
 
     @Override
@@ -27,6 +27,7 @@ public class EserviceJdOperationConverter implements BizDocumentConverter {
         info.setActionContent(entry.getAttributes().get(CommonLogRuleHandler.prefixOf(bizName()) + "action_content"));
         info.setActionResult(entry.getAttributes().get(CommonLogRuleHandler.prefixOf(bizName()) + "action_result"));
         info.setFunctionScreen(entry.getAttributes().get(CommonLogRuleHandler.prefixOf(bizName()) + "function_screen"));
+        info.setTimeMillis(entry.getTimeMillis());
         return info;
     }
 }

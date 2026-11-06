@@ -106,23 +106,56 @@ const RISK_ASSESSMENT_LABELS: Record<string, string> = Object.fromEntries(
 );
 
 
-const RELATED_LOG_COLUMNS: Record<string, { title: string; dataIndex: string }[]> = {
+const RESULT_LABELS: Record<string, string> = {
+  SUCCESS: '成功',
+  FAILED: '失敗'
+};
+
+interface RelatedLogSpec {
+  title: string;
+  dataIndex: string;
+  useResultLabel?: boolean;
+}
+
+const renderRelatedValue = (v: unknown, useResultLabel?: boolean) => {
+  if (v == null || v === '') return '-';
+  const s = String(v);
+  return useResultLabel ? RESULT_LABELS[s] || s : s;
+};
+
+const RELATED_LOG_COLUMNS: Record<string, RelatedLogSpec[]> = {
   MISF_LOGIN: [
     { title: '登入時間', dataIndex: 'loginTime' },
     { title: '帳號', dataIndex: 'account' },
     { title: '姓名', dataIndex: 'name' },
-    { title: '登入結果', dataIndex: 'loginResult' },
+    { title: '登入結果', dataIndex: 'loginResult', useResultLabel: true }
   ],
   ESERVICE_JD_LOGIN: [
     { title: '登入時間', dataIndex: 'loginTime' },
     { title: '帳號', dataIndex: 'account' },
     { title: '姓名', dataIndex: 'name' },
-    { title: '登入結果', dataIndex: 'loginResult' },
+    { title: '登入結果', dataIndex: 'loginResult', useResultLabel: true }
+  ],
+  MISF_OPERATION: [
+    { title: '操作時間', dataIndex: 'operationTime' },
+    { title: '帳號', dataIndex: 'account' },
+    { title: '功能/畫面', dataIndex: 'functionScreen' },
+    { title: '操作動作', dataIndex: 'action' },
+    { title: '操作結果', dataIndex: 'actionResult', useResultLabel: true },
+    { title: '操作内容', dataIndex: 'actionContent' }
+  ],
+  ESERVICE_JD_OPERATION: [
+    { title: '操作時間', dataIndex: 'operationTime' },
+    { title: '帳號', dataIndex: 'account' },
+    { title: '功能/畫面', dataIndex: 'functionScreen' },
+    { title: '操作動作', dataIndex: 'action' },
+    { title: '操作結果', dataIndex: 'actionResult', useResultLabel: true },
+    { title: '操作内容', dataIndex: 'actionContent' }
   ]
 };
 
 
-const collectRelatedColumns = (rows: RelatedLogRecord[]) => {
+const collectRelatedColumns = (rows: RelatedLogRecord[]): RelatedLogSpec[] => {
   const keys: string[] = [];
   rows.forEach((row) => {
     Object.keys(row).forEach((k) => {
@@ -472,12 +505,12 @@ const ExceptionEventPage: React.FC = () => {
   const relatedColumns: ColumnsType<RelatedLogRecord> = useMemo(() => {
     const defined = detail?.bizName ? RELATED_LOG_COLUMNS[detail.bizName] : undefined;
     const specs = defined ?? collectRelatedColumns(relatedLogs);
-    return specs.map(({ title, dataIndex }) => ({
+    return specs.map(({ title, dataIndex, useResultLabel }) => ({
       title,
       dataIndex,
       key: dataIndex,
       ellipsis: true,
-      render: (v: unknown) => (v == null || v === '' ? '-' : String(v))
+      render: (v: unknown) => renderRelatedValue(v, useResultLabel)
     }));
   }, [detail?.bizName, relatedLogs]);
 

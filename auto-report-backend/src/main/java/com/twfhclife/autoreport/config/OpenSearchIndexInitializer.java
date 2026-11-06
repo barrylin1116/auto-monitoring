@@ -155,7 +155,8 @@ public class OpenSearchIndexInitializer implements ApplicationRunner {
                   "functionScreen": { "type": "keyword" },
                   "action":         { "type": "keyword" },
                   "actionResult":   { "type": "keyword" },
-                  "actionContent":  { "type": "keyword" }
+                  "actionContent":  { "type": "keyword" },
+                  "timeMillis":     { "type": "long" }
                 }
               }
             }

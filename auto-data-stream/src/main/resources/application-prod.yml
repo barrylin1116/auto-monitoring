@@ -5,8 +5,6 @@ app:
     pattern: ".*_collecting_logs"
 
 spring:
-  profiles:
-    active: dev
   redis:
     host: ${REDIS_HOST:192.168.28.188}
     port: ${REDIS_PORT:6379}

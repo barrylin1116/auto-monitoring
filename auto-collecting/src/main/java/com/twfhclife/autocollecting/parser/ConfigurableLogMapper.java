@@ -49,8 +49,10 @@ public final class ConfigurableLogMapper {
                     continue;
                 }
                 
-                if (pc.getBizName() == null || pc.getBizName().isBlank()
-                        || !pc.getBizName().equals(bizName)) {
+                // 當 bizName 為 null 時，嘗試所有 patterns（不按 bizName 過濾）
+                if (bizName != null && !bizName.isBlank()
+                        && (pc.getBizName() == null || pc.getBizName().isBlank()
+                        || !pc.getBizName().equals(bizName))) {
                     continue;
                 }
                 Matcher matcher = compile(pc.getPattern()).matcher(message);

@@ -2,21 +2,10 @@ package com.twfhclife.autodatastream.logrules.login;
 
 import com.twfhclife.autodatastream.model.LogEntry;
 import com.twfhclife.autodatastream.service.TimeCheckerService;
-import java.util.Map;
+import function com.twfhclife.autodatastream.model.LogEntry.getAttr;
 
 global TimeCheckerService timeCheckerService;
 global String systemPrefix;
-
-/**
- * 从 attributes Map 中按动态键取值。
- * systemPrefix 由 Java 侧根据 bizName 计算并设置为 global（如 misf.login.）。
- */
-function String getAttr(Map attributes, String prefix, String key) {
-    if (attributes == null || prefix == null) {
-        return null;
-    }
-    return (String) attributes.get(prefix + key);
-}
 
 // 同一帳號 10 分鐘內登入 5 次以上：以業務登入時間（{system}.login.login_time）為時間基準
 rule "TOO_FREQUENT_LOGINS"

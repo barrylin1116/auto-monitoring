@@ -19,7 +19,6 @@ public class LogRuleService {
 
     private static final Logger log = LoggerFactory.getLogger(LogRuleService.class);
 
-    
     private static final long RESET_IDLE_MILLIS = 24 * 60 * 60 * 1000L;
 
     private final KieContainer kieContainer;
@@ -128,13 +127,13 @@ public LogRuleService(Map<String, KieSession> ruleSessions,
 
     
     private String computeSystemPrefix(String bizName) {
-        if (bizName == null || !bizName.endsWith("LOGIN")) {
+        if (bizName == null || bizName.isBlank()) {
             return null;
         }
-        int idx = bizName.lastIndexOf("_LOGIN");
-        if (idx <= 0) {
-            return null;
+        int last = bizName.lastIndexOf('_');
+        if (last < 0) {
+            return bizName.toLowerCase() + ".";
         }
-        return bizName.substring(0, idx).toLowerCase() + ".login.";
+        return bizName.substring(0, last).toLowerCase() + "." + bizName.substring(last + 1).toLowerCase() + ".";
     }
 }

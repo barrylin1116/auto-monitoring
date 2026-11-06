@@ -1,0 +1,70 @@
+package com.twfhclife.autodatastream.logrules.caseoperation;
+
+import com.twfhclife.autodatastream.model.LogEntry;
+import com.twfhclife.autodatastream.service.TimeCheckerService;
+import function com.twfhclife.autodatastream.model.LogEntry.getAttr;
+
+global TimeCheckerService timeCheckerService;
+global String systemPrefix;
+
+// 單日同一 URL 為 PolicyDetail 超過 50 筆（僅處理 bizName 以 OPERATION 結尾的業務）
+rule "TOO_MANY_DAILY_CASE_DETAILS"
+    when
+        $e : LogEntry( bizName != null, bizName.endsWith("OPERATION") )
+        $url : String() from getAttr($e.attributes, systemPrefix, "url")
+        eval( "PolicyDetail".equals($url) )
+        $logs : java.util.List( size > 50 ) from collect(
+            LogEntry( bizName == $e.bizName,
+                      getAttr(attributes, systemPrefix, "url") == $url,
+                      dayKey == $e.dayKey ) )
+    then
+        $e.addMatchedRule( "TOO_MANY_DAILY_CASE_DETAILS", $logs );
+end
+
+// 同一使用者單日案件撤回超過 5 次（僅處理 bizName 以 OPERATION 結尾的業務）
+rule "TOO_MANY_DAILY_CASE_WITHDRAWAL"
+    when
+        $e : LogEntry( bizName != null, bizName.endsWith("OPERATION") )
+        $url : String() from getAttr($e.attributes, systemPrefix, "url")
+        eval( "WithdrawPolicy".equals($url) )
+        $acc : String() from getAttr($e.attributes, systemPrefix, "account")
+        $logs : java.util.List( size > 5 ) from collect(
+            LogEntry( bizName == $e.bizName,
+                      getAttr(attributes, systemPrefix, "url") == $url,
+                      getAttr(attributes, systemPrefix, "account") == $acc,
+                      dayKey == $e.dayKey ) )
+    then
+        $e.addMatchedRule( "TOO_MANY_DAILY_CASE_WITHDRAWAL", $logs );
+end
+
+// 同一案件撤回超過 2 次：以操作内容整串字串作為同一案件依據（僅處理 bizName 以 OPERATION 結尾的業務）
+rule "TOO_MANY_CASE_WITHDRAWAL"
+    when
+        $e : LogEntry( bizName != null, bizName.endsWith("OPERATION") )
+        $url : String() from getAttr($e.attributes, systemPrefix, "url")
+        eval( "WithdrawPolicy".equals($url) )
+        $caseKey : String() from getAttr($e.attributes, systemPrefix, "action_content")
+        $logs : java.util.List( size > 2 ) from collect(
+            LogEntry( bizName == $e.bizName,
+                      getAttr(attributes, systemPrefix, "url") == $url,
+                      getAttr(attributes, systemPrefix, "action_content") == $caseKey,
+                      dayKey == $e.dayKey ) )
+    then
+        $e.addMatchedRule( "TOO_MANY_CASE_WITHDRAWAL", $logs );
+end
+
+// 同一 URL 為 PolicyDetail + action_result 單日查詢超過 10 次（僅處理 bizName 以 OPERATION 結尾的業務）
+rule "TOO_MANY_DAILY_CASE_QUERY"
+    when
+        $e : LogEntry( bizName != null, bizName.endsWith("OPERATION") )
+        $url : String() from getAttr($e.attributes, systemPrefix, "url")
+        eval( "PolicyDetail".equals($url) )
+        $actionResult : String() from getAttr($e.attributes, systemPrefix, "action_result")
+        $logs : java.util.List( size > 10 ) from collect(
+            LogEntry( bizName == $e.bizName,
+                      getAttr(attributes, systemPrefix, "url") == $url,
+                      getAttr(attributes, systemPrefix, "action_result") == $actionResult,
+                      dayKey == $e.dayKey ) )
+    then
+        $e.addMatchedRule( "TOO_MANY_DAILY_CASE_QUERY", $logs );
+end

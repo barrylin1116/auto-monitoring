@@ -24,4 +24,6 @@ public class EserviceJdOperationInfo {
     private String actionContent;
 
     private String actionResult;
+
+    private long timeMillis;
 }

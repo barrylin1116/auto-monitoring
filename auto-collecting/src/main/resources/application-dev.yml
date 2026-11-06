@@ -48,6 +48,16 @@ app:
               sourceArea: misf.login.source_area
               deviceInfo: misf.login.device_info
               loginMethod: misf.login.login_method
+          - pattern: '帳號[:：]\s*(?<account>[^,，]+)\s*[,，]\s*操作地址[:：]\s*(?<url>[^,，]+)\s*[,，]\s*操作[时時]間[:：]\s*(?<operationTime>\d{4}[-/]\d{2}[-/]\d{2} \d{2}:\d{2}:\d{2})\s*[,，]\s*功能/[画畫]面[:：]\s*(?<functionScreen>[^,，]+)\s*[,，]\s*操作[动動]作[:：]\s*(?<action>[^,，]+)\s*[,，]\s*操作[结結]果[:：]\s*(?<actionResult>[^,，]+)\s*[,，]\s*操作[内內]容[:：]\s*(?<actionContent>\{[\s\S]*\})\s*$'
+            biz-name: MISF_OPERATION
+            fields:
+              account: misf.operation.account
+              operationTime: misf.operation.time
+              functionScreen: misf.operation.function_screen
+              url: misf.operation.url
+              action: misf.operation.action
+              actionContent: misf.operation.action_content
+              actionResult: misf.operation.action_result
         date-time-fields:
           - misf.login.login_time
           - misf.login.logout_time
@@ -77,18 +87,18 @@ app:
               sourceArea: eservice_jd.login.source_area
               deviceInfo: eservice_jd.login.device_info
               loginMethod: eservice_jd.login.login_method
-          - pattern: '帳號:\s*(?<account>[^,]+),\s*操作時間:\s*(?<operationTime>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}),\s*功能/畫面:\s*(?<functionScreen>[^,]+),\s*操作動作:\s*(?<action>[^,]+),\s*操作結果:\s*(?<actionResult>[^,]+),\s*操作内容:\s*(?<actionContent>\{[\s\S]*\})\s*$'
+          - pattern: '帳號[:：]\s*(?<account>[^,，]+)\s*[,，]\s*操作地址[:：]\s*(?<url>[^,，]+)\s*[,，]\s*操作[时時]間[:：]\s*(?<operationTime>\d{4}[-/]\d{2}[-/]\d{2} \d{2}:\d{2}:\d{2})\s*[,，]\s*功能/[画畫]面[:：]\s*(?<functionScreen>[^,，]+)\s*[,，]\s*操作[动動]作[:：]\s*(?<action>[^,，]+)\s*[,，]\s*操作[结結]果[:：]\s*(?<actionResult>[^,，]+)\s*[,，]\s*操作[内內]容[:：]\s*(?<actionContent>\{[\s\S]*\})\s*$'
             biz-name: ESERVICE_JD_OPERATION
             fields:
               account: eservice_jd.operation.account
               operationTime: eservice_jd.operation.time
               functionScreen: eservice_jd.operation.function_screen
+              url: eservice_jd.operation.url
               action: eservice_jd.operation.action
               actionContent: eservice_jd.operation.action_content
               actionResult: eservice_jd.operation.action_result
         date-time-fields:
           - eservice_jd.operation.time
-          - eservice_jd.login.login_time
           - eservice_jd.login.login_time
   kafka:
     topics:

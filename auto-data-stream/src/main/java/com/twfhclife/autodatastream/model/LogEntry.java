@@ -75,4 +75,15 @@ public class LogEntry {
     public List<String> getRelatedLogIds(String rule) {
         return matchedRuleLogIds.getOrDefault(rule, List.of());
     }
+
+    /**
+     * 從 attributes Map 按動態鍵取值（供 Drools 規則使用）。
+     * systemPrefix 由 Java 側根據 bizName 計算並設定為 global（如 misf.operation.）。
+     */
+    public static String getAttr(Map<String, String> attributes, String prefix, String key) {
+        if (attributes == null || prefix == null) {
+            return null;
+        }
+        return attributes.get(prefix + key);
+    }
 }
