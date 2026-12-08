@@ -43,6 +43,7 @@ opensearch:
   port: ${OPENSEARCH_PORT:9200}
   username: ${OPENSEARCH_USERNAME:admin}
   password: ${OPENSEARCH_PASSWORD:Txz123456..}
+  schema: http
 
 app:
   opensearch:

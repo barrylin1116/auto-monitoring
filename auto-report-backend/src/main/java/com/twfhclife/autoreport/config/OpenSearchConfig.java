@@ -31,9 +31,12 @@ public class OpenSearchConfig {
     @Value("${opensearch.password:}")
     private String password;
 
+    @Value("${opensearch.schema:http}")
+    private String schema;
+
     @Bean(destroyMethod = "close")
     public RestClient openSearchRestClient() {
-        RestClientBuilder builder = RestClient.builder(new HttpHost(host, port, "http"));
+        RestClientBuilder builder = RestClient.builder(new HttpHost(host, port, schema));
         if (StringUtils.hasText(username)) {
             String token = Base64.getEncoder().encodeToString(
                     (username + ":" + password).getBytes(StandardCharsets.UTF_8));
