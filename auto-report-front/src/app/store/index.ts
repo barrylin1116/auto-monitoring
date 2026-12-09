@@ -5,7 +5,9 @@ import createSagaMiddleware from 'redux-saga';
 import { createRootReducer } from './rootReducer';
 import rootSaga from './rootSaga';
 
-export const history = createBrowserHistory();
+export const history = createBrowserHistory({
+  basename: '/auto-report-front'
+});
 
 const sagaMiddleware = createSagaMiddleware();
 
