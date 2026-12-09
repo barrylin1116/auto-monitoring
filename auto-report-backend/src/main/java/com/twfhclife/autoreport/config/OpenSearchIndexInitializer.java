@@ -199,8 +199,8 @@ public class OpenSearchIndexInitializer implements ApplicationRunner {
 
     private boolean indexExists(String index) {
         try {
-            client.performRequest(new Request("HEAD", "/" + index));
-            return true;
+            var response = client.performRequest(new Request("HEAD", "/" + index));
+            return response.getStatusLine().getStatusCode() == 200;
         } catch (Exception e) {
             return false;
         }
