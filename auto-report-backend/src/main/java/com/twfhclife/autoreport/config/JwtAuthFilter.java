@@ -3,7 +3,6 @@ package com.twfhclife.autoreport.config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.twfhclife.autoreport.service.JwtService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -25,6 +24,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String API_PREFIX = "/api/";
     private static final String AUTH_PREFIX = "/api/auth/";
+    private static final String TOKEN_HEADER = "AUTO_Authorization";
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final JwtService jwtService;
@@ -39,9 +39,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             return;
         }
 
-        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+        String header = request.getHeader(TOKEN_HEADER);
         if (header == null || !header.startsWith(BEARER_PREFIX)) {
-            unauthorized(response, "缺少或格式錯誤的 Authorization 標頭");
+            unauthorized(response, "缺少或格式錯誤的 AUTO_Authorization 標頭");
             return;
         }
 

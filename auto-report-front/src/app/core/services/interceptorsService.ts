@@ -6,12 +6,16 @@ import store, { history } from 'app/store';
 import { clearAuth } from 'app/store/auth/actions';
 
 const LOGIN_URL = '/api/auth/login';
+const API_TOKEN = process.env.REACT_APP_API_TOKEN;
 
 apiClient.interceptors.request.use((config) => {
+  config.headers = config.headers ?? {};
+  if (API_TOKEN) {
+    config.headers.Authorization = API_TOKEN;
+  }
   const token = getStoredToken();
   if (token) {
-    config.headers = config.headers ?? {};
-    config.headers.Authorization = `Bearer ${token}`;
+    config.headers.AUTO_Authorization = `Bearer ${token}`;
   }
   return config;
 });
