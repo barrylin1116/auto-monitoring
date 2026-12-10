@@ -24,9 +24,12 @@ public class LoginFailNotifyService {
             .build();
 
     private final String url;
+    private final String accessToken;
 
-    public LoginFailNotifyService(@Value("${app.auth.login-fail.url:}") String url) {
+    public LoginFailNotifyService(@Value("${app.auth.login-fail.url:}") String url,
+                                  @Value("${app.auth.login-fail.access-token:}") String accessToken) {
         this.url = url;
+        this.accessToken = accessToken;
     }
 
     
@@ -37,10 +40,14 @@ public class LoginFailNotifyService {
         }
         try {
             String json = objectMapper.writeValueAsString(user);
-            HttpRequest request = HttpRequest.newBuilder()
+            HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
                     .uri(URI.create(url))
                     .timeout(Duration.ofSeconds(10))
-                    .header("Content-Type", "application/json")
+                    .header("Content-Type", "application/json");
+            if (accessToken != null && !accessToken.isBlank()) {
+                requestBuilder.header("Authorization", "Bearer " + accessToken);
+            }
+            HttpRequest request = requestBuilder
                     .POST(HttpRequest.BodyPublishers.ofString(json))
                     .build();
 

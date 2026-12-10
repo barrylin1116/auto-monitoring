@@ -61,6 +61,7 @@ app:
       client-secret: ${KEYCLOAK_CLIENT_SECRET:}
     login-fail:
       url: ${LOGIN_FAIL_URL:http://localhost:8083/eservice_api/MIS/updateLoginStatus}
+      access-token: ${LOGIN_FAIL_ACCESS_TOKEN:2fbae02d-ef4c-31fd-ad64-be176fa7d4f9}
     jwt:
       secret: ${APP_JWT_SECRET:dev-jwt-secret-change-in-production}
       expire-minutes: ${APP_JWT_EXPIRE_MINUTES:120}

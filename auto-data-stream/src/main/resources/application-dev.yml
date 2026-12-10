@@ -1,6 +1,7 @@
 app:
   misf-login:
     lock-url: ${MISF_LOGIN_LOCK_URL:http://localhost:8083/eservice_api/autoMonitoring/lockAccount}
+    access-token: ${MISF_LOGIN_ACCESS_TOKEN:2fbae02d-ef4c-31fd-ad64-be176fa7d4f9}
   topics:
     pattern: ".*_collecting_logs"
 

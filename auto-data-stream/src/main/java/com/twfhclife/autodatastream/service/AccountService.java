@@ -27,9 +27,12 @@ public class AccountService {
             .build();
 
     private final String lockUrl;
+    private final String accessToken;
 
-    public AccountService(@Value("${app.misf-login.lock-url:}") String lockUrl) {
+    public AccountService(@Value("${app.misf-login.lock-url:}") String lockUrl,
+                          @Value("${app.misf-login.access-token:}") String accessToken) {
         this.lockUrl = lockUrl;
+        this.accessToken = accessToken;
     }
 
     
@@ -48,10 +51,14 @@ public class AccountService {
             payload.put("status", status);
             String json = objectMapper.writeValueAsString(payload);
 
-            HttpRequest request = HttpRequest.newBuilder()
+            HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
                     .uri(URI.create(lockUrl))
                     .timeout(Duration.ofSeconds(10))
-                    .header("Content-Type", "application/json")
+                    .header("Content-Type", "application/json");
+            if (accessToken != null && !accessToken.isBlank()) {
+                requestBuilder.header("Authorization", "Bearer " + accessToken);
+            }
+            HttpRequest request = requestBuilder
                     .POST(HttpRequest.BodyPublishers.ofString(json))
                     .build();
 
