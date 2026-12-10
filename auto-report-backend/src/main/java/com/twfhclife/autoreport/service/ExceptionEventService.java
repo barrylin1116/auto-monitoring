@@ -10,6 +10,7 @@ import com.twfhclife.autoreport.repository.opensearch.ExceptionAttachmentReposit
 import com.twfhclife.autoreport.repository.opensearch.ExceptionEventRepository;
 import com.twfhclife.autoreport.repository.opensearch.ExceptionProcessRecordRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.tuple.Pair;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ExceptionEventService {
@@ -41,6 +43,7 @@ public class ExceptionEventService {
     private final ExceptionProcessRecordRepository processRecordRepository;
     private final ExceptionAttachmentRepository attachmentRepository;
     private final BizLogRepository bizLogRepository;
+    private final AccountStatusService accountStatusService;
 
     
     public List<Map<String, Object>> findRelatedLogs(String id) throws IOException {
@@ -140,6 +143,8 @@ public class ExceptionEventService {
 
         repository.updateProcessing(id, status, processedBy, processMethod, riskAssessment, processRemark, processedAt);
 
+        applyAccountStatus(existing.getAccount(), processMethod);
+
         String action = request.getAction();
         if (action == null || action.isBlank()) {
             action = STATUS_CLOSED.equals(status) ? ACTION_CLOSE : ACTION_SAVE;
@@ -163,5 +168,27 @@ public class ExceptionEventService {
         existing.setProcessRemark(processRemark);
         existing.setProcessedAt(processedAt);
         return existing;
+    }
+
+    
+    private void applyAccountStatus(String account, String processMethod) {
+        if (processMethod == null || processMethod.isBlank()) {
+            return;
+        }
+        String accountStatus = switch (processMethod.trim().toUpperCase()) {
+            case "LOCK_ACCOUNT" -> "locked";
+            case "DISABLE_ACCOUNT" -> "disabled";
+            default -> null;
+        };
+        if (accountStatus == null) {
+            return;
+        }
+        if (account == null || account.isBlank()) {
+            log.warn("手動處理 [{}] 未帶帳號，略過帳號狀態 API", processMethod);
+            return;
+        }
+        if (!accountStatusService.apply(account, accountStatus)) {
+            log.warn("手動處理 [{}] 呼叫帳號狀態 API 失敗，account=[{}]，不影響事件更新", processMethod, account);
+        }
     }
 }

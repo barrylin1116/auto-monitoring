@@ -50,6 +50,7 @@ app:
     auto-create-index: ${OPENSEARCH_AUTO_CREATE:true}
   misf-login:
     lock-url: ${MISF_LOGIN_LOCK_URL:http://localhost:8083/eservice_api/autoMonitoring/lockAccount}
+    access-token: ${MISF_LOGIN_ACCESS_TOKEN:2fbae02d-ef4c-31fd-ad64-be176fa7d4f9}
   auth:
     username: ${APP_AUTH_USERNAME:xianzhi88889}
     password: ${APP_AUTH_PASSWORD:xianzhi88889}
