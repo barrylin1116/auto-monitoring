@@ -97,15 +97,15 @@ public class LoginRecordRepository {
                                   String loginTimeStart, String loginTimeEnd, int from, int size) {
         ObjectNode root = mapper.createObjectNode();
         ArrayNode filters = root.putObject("query").putObject("bool").putArray("filter");
-        addWildcard(filters, "帳號.keyword", account);
-        addWildcard(filters, "姓名.keyword", name);
+        addWildcard(filters, "account.keyword", account);
+        addWildcard(filters, "name.keyword", name);
         if (loginResult != null && !loginResult.isBlank()) {
             filters.addObject().putObject("term")
-                    .putObject("登入結果.keyword").put("value", loginResult);
+                    .putObject("loginResult.keyword").put("value", loginResult);
         }
         addLoginTimeRange(filters, loginTimeStart, loginTimeEnd);
         ObjectNode sortField = root.putArray("sort").addObject()
-                .putObject("登入時間.keyword");
+                .putObject("loginTime.keyword");
         sortField.put("order", "desc");
         sortField.put("missing", "_last");
         root.put("from", from);
