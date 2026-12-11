@@ -27,7 +27,7 @@
         </rollingPolicy>
     </appender>
 
-    <springProfile name="dev,default">
+    <springProfile name="dev,uat,default">
         <root level="INFO">
             <appender-ref ref="CONSOLE"/>
             <appender-ref ref="FILE"/>
