@@ -130,13 +130,14 @@ public class LoginRecordRepository {
         if (!hasStart && !hasEnd) {
             return;
         }
-        ObjectNode range = filters.addObject().putObject("range").putObject("登入時間.keyword");
+        ObjectNode range = filters.addObject().putObject("range").putObject("loginTime.keyword");
         if (hasStart) {
             range.put("gte", normalizeStart(start.trim()));
         }
         if (hasEnd) {
             range.put("lte", normalizeEnd(end.trim()));
         }
+        range.put("format", "yyyy-MM-dd HH:mm:ss");
     }
 
     private String normalizeStart(String value) {
