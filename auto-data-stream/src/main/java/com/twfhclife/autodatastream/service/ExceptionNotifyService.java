@@ -1,0 +1,208 @@
+package com.twfhclife.autodatastream.service;
+
+import com.twfhclife.autodatastream.model.ExceptionEvent;
+import com.twfhclife.autodatastream.repository.ConfigDictionaryRepository;
+import com.twfhclife.autonotify.service.SmsMailService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
+
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class ExceptionNotifyService {
+
+    private static final String NOTIFY_MSG_TYPE = "exceptionNotifyMsg";
+    private static final String DICT_MATCHED_RULE = "matchedRule";
+    private static final String DICT_SYSTEM_TYPE = "system_type";
+    private static final String DICT_RISK_LEVEL = "riskLevel";
+    private static final String DICT_EVENT_STATUS = "eventStatus";
+
+    private static final DateTimeFormatter TIME_FORMAT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    private final SmsMailService smsMailService;
+    private final ConfigDictionaryRepository configDictionaryRepository;
+
+    public void notifyAutoProcessed(ExceptionEvent event, String actionName, boolean autoProcessed) {
+        Map<String, Map<String, String>> groups = dictionaryGroups();
+        Map<String, String> dictionary = groups.getOrDefault(NOTIFY_MSG_TYPE, Map.of());
+
+        String subject = dictionary.get("mailSubject");
+        String mailTemplate = dictionary.get("mailTemplate");
+        String smsTemplate = dictionary.get("smsTemplate");
+        String mailFrom = resolveMailFrom(dictionary);
+        List<String> mailTo = resolveRecipients(dictionary, "mailSender");
+        List<String> smsTo = resolveRecipients(dictionary, "smsSender");
+
+        try {
+            if (subject == null || subject.isBlank()) {
+                log.info("未設定 mailSubject，不寄送 Mail. from={}, to={}", mailFrom, mailTo);
+            } else if (mailTemplate == null || mailTemplate.isBlank()) {
+                log.info("未設定 mailTemplate，不寄送 Mail. from={}, to={}, subject={}",
+                        mailFrom, mailTo, subject);
+            } else {
+                String mailContent = render(mailTemplate,
+                        variables(event, actionName, autoProcessed, true, groups));
+                log.info("Mail from={}, to={}, subject={}\n{}", mailFrom, mailTo, subject, mailContent);
+                smsMailService.sendMail(mailFrom, mailTo, null, null, subject, mailContent);
+            }
+
+            if (smsTemplate == null || smsTemplate.isBlank()) {
+                log.info("未設定 smsTemplate，不發送 SMS. to={}", smsTo);
+            } else {
+                String smsContent = render(smsTemplate,
+                        variables(event, actionName, autoProcessed, false, groups));
+                log.info("SMS to={}, content=\n{}", smsTo, smsContent);
+                smsMailService.sendSms(smsTo, smsContent);
+            }
+        } catch (Exception e) {
+            log.warn("發送通知失敗（不影響事件處理）: {}", e.getMessage(), e);
+        }
+    }
+
+    private Map<String, Map<String, String>> dictionaryGroups() {
+        Map<String, Map<String, String>> groups = new HashMap<>();
+        for (String type : List.of(NOTIFY_MSG_TYPE, DICT_MATCHED_RULE, DICT_SYSTEM_TYPE,
+                DICT_RISK_LEVEL, DICT_EVENT_STATUS)) {
+            try {
+                groups.put(type, configDictionaryRepository.findByType(type));
+            } catch (Exception e) {
+                log.warn("讀取字典 {} 失敗: {}", type, e.getMessage());
+                groups.put(type, Map.of());
+            }
+        }
+        return groups;
+    }
+
+    private static String labelOf(Map<String, Map<String, String>> groups, String type,
+                                  String code, boolean htmlEscape) {
+        if (code == null || code.isBlank()) {
+            return "";
+        }
+        String label = groups.getOrDefault(type, Map.of()).get(code);
+        if (label == null || label.isBlank()) {
+            label = code;
+        }
+        return text(label, htmlEscape);
+    }
+
+    private static List<String> resolveRecipients(Map<String, String> dictionary, String code) {
+        String value = dictionary.get(code);
+        if (value == null || value.isBlank()) {
+            return List.of();
+        }
+        List<String> recipients = new ArrayList<>();
+        for (String part : value.split(",")) {
+            if (!part.isBlank()) {
+                recipients.add(part.trim());
+            }
+        }
+        return recipients;
+    }
+
+    private static String resolveMailFrom(Map<String, String> dictionary) {
+        String value = dictionary.get("mailFrom");
+        if (value == null || value.isBlank()) {
+            value = dictionary.get("mailSender");
+        }
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        for (String part : value.split(",")) {
+            if (!part.isBlank()) {
+                return part.trim();
+            }
+        }
+        return null;
+    }
+
+    private static String render(String template, Map<String, String> variables) {
+        String result = template;
+        for (Map.Entry<String, String> entry : variables.entrySet()) {
+            result = result.replace("${" + entry.getKey() + "}", entry.getValue());
+        }
+        return result;
+    }
+
+    private static Map<String, String> variables(ExceptionEvent event, String actionName,
+                                                 boolean autoProcessed, boolean htmlEscape,
+                                                 Map<String, Map<String, String>> groups) {
+        Map<String, String> vars = new HashMap<>();
+        vars.put("eventNo", text(event.getEventNo(), htmlEscape));
+        vars.put("systemType", labelOf(groups, DICT_SYSTEM_TYPE, event.getSystemType(), htmlEscape));
+        vars.put("bizName", text(event.getBizName(), htmlEscape));
+        vars.put("eventType", labelOf(groups, DICT_MATCHED_RULE, event.getEventType(), htmlEscape));
+        vars.put("riskLevel", labelOf(groups, DICT_RISK_LEVEL, event.getRiskLevel(), htmlEscape));
+        vars.put("occurredAt", formatTime(event.getOccurredAt()));
+        vars.put("account", text(event.getAccount(), htmlEscape));
+        vars.put("name", text(event.getName(), htmlEscape));
+        vars.put("channelBranch", text(event.getChannelBranch(), htmlEscape));
+        vars.put("deviceInfo", text(event.getDeviceInfo(), htmlEscape));
+        vars.put("sourceIp", text(event.getSourceIp(), htmlEscape));
+        vars.put("status", labelOf(groups, DICT_EVENT_STATUS, event.getStatus(), htmlEscape));
+        vars.put("description", text(event.getDescription(), htmlEscape));
+        vars.put("detailDescription", text(event.getDetailDescription(), htmlEscape));
+        vars.put("autoProcess", autoProcessText(actionName, autoProcessed));
+        vars.put("autoClose", "CLOSED".equals(event.getStatus()) ? "是" : "否");
+        vars.put("eventInfo", eventInfo(event, actionName, htmlEscape));
+        return vars;
+    }
+
+    private static String eventInfo(ExceptionEvent event, String actionName, boolean htmlEscape) {
+        String account = text(event.getAccount(), htmlEscape);
+        String action = actionText(actionName);
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("自監控系統").append(action)
+                .append("帳號：")
+                .append(account.isBlank() ? "未知" : account);
+        return sb.toString();
+    }
+
+    private static String actionText(String actionName) {
+        if (actionName == null || actionName.isBlank()) {
+            return "事件觸發";
+        }
+        return switch (actionName.trim().toUpperCase()) {
+            case "LOCK", "LOCK_ACCOUNT" -> "鎖定";
+            case "DISABLE", "DISABLE_ACCOUNT" -> "停用";
+            default -> "事件觸發";
+        };
+    }
+
+    private static String autoProcessText(String actionName, boolean autoProcessed) {
+        if (!autoProcessed || actionName == null || actionName.isBlank()) {
+            return "無";
+        }
+        return switch (actionName.trim().toUpperCase()) {
+            case "LOCK", "LOCK_ACCOUNT" -> "鎖定帳號";
+            case "DISABLE", "DISABLE_ACCOUNT" -> "停用帳號";
+            default -> "無";
+        };
+    }
+
+    private static String formatTime(long epochMillis) {
+        if (epochMillis <= 0) {
+            return "";
+        }
+        return TIME_FORMAT.format(Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()));
+    }
+
+    private static String text(String value, boolean htmlEscape) {
+        if (value == null) {
+            return "";
+        }
+        return htmlEscape ? HtmlUtils.htmlEscape(value) : value;
+    }
+}

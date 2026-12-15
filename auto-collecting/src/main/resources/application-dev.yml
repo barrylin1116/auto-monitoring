@@ -25,7 +25,7 @@ app:
       - name: misapi
         path: E:\\workspace\\log\\mis.log_3
         from-beginning: true
-        line-pattern: '^(?<ts>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})\s+\[(?<level>\w+)\]\s+(?<trace>\S+)\s+\[(?<thread>[^\]]+)\]\s+\((?<logger>[^)]+)\)(?<message>\w+\s*-\s*.*)$'
+        line-pattern: '^(?<ts>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3})\s+\[(?<level>\w+)\]\s+(?<trace>\S+)\s+\[(?<thread>[^\]]+)\]\s+\((?<logger>[^)]+)\)(?<message>\w+\s*:\s*.*)$'
         line-fields:
           ts: timestamp
           level: level

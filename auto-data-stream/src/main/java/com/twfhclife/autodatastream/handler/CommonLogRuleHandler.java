@@ -7,6 +7,7 @@ import com.twfhclife.autodatastream.repository.ConfigDictionaryRepository;
 import com.twfhclife.autodatastream.repository.ExceptionEventWriter;
 import com.twfhclife.autodatastream.repository.ExceptionSettingRepository;
 import com.twfhclife.autodatastream.service.AccountService;
+import com.twfhclife.autodatastream.service.ExceptionNotifyService;
 import com.twfhclife.autodatastream.service.LogRuleService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,6 +39,7 @@ public class CommonLogRuleHandler {
     private final ExceptionEventWriter exceptionEventWriter;
     private final ConfigDictionaryRepository configDictionaryRepository;
     private final AccountService accountService;
+    private final ExceptionNotifyService notifyService;
 
     
     private final Map<String, Map<String, ExceptionSetting>> settingCache = new ConcurrentHashMap<>();
@@ -55,12 +57,14 @@ public class CommonLogRuleHandler {
                                 ExceptionSettingRepository exceptionSettingRepository,
                                 ExceptionEventWriter exceptionEventWriter,
                                 ConfigDictionaryRepository configDictionaryRepository,
-                                AccountService accountService) {
+                                AccountService accountService,
+                                ExceptionNotifyService notifyService) {
         this.logRuleService = logRuleService;
         this.exceptionSettingRepository = exceptionSettingRepository;
         this.exceptionEventWriter = exceptionEventWriter;
         this.configDictionaryRepository = configDictionaryRepository;
         this.accountService = accountService;
+        this.notifyService = notifyService;
     }
 
     
@@ -108,7 +112,8 @@ public class CommonLogRuleHandler {
                     log.warn("autoProcess [{}] ({}) is fail, status change to pending.", account, action);
                 }
             }
-            writeExceptionEvent(entry, setting, account, rule, processed);
+            ExceptionEvent event = writeExceptionEvent(entry, setting, account, rule, processed);
+            notifyService.notifyAutoProcessed(event, action.name(), action != AutoProcessAction.NONE);
         }
     }
 
@@ -256,8 +261,8 @@ public class CommonLogRuleHandler {
     }
 
     
-    private void writeExceptionEvent(LogEntry entry, ExceptionSetting setting, String account,
-                                     String rule, boolean processed) {
+    private ExceptionEvent writeExceptionEvent(LogEntry entry, ExceptionSetting setting, String account,
+                                               String rule, boolean processed) {
         long occurredAt = entry.getTimeMillis() > 0 ? entry.getTimeMillis() : System.currentTimeMillis();
         long now = System.currentTimeMillis();
         String sourceIp = extractSourceIp(entry);
@@ -286,6 +291,7 @@ public class CommonLogRuleHandler {
         } catch (Exception e) {
             log.warn("Failed to write exception event for rule [{}]: {}", rule, e.getMessage());
         }
+        return event;
     }
 
     

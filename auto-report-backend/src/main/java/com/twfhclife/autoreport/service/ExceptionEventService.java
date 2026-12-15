@@ -44,6 +44,7 @@ public class ExceptionEventService {
     private final ExceptionAttachmentRepository attachmentRepository;
     private final BizLogRepository bizLogRepository;
     private final AccountStatusService accountStatusService;
+    private final ExceptionNotifyService notifyService;
 
     
     public List<Map<String, Object>> findRelatedLogs(String id) throws IOException {
@@ -143,8 +144,6 @@ public class ExceptionEventService {
 
         repository.updateProcessing(id, status, processedBy, processMethod, riskAssessment, processRemark, processedAt);
 
-        applyAccountStatus(existing.getAccount(), processMethod);
-
         String action = request.getAction();
         if (action == null || action.isBlank()) {
             action = STATUS_CLOSED.equals(status) ? ACTION_CLOSE : ACTION_SAVE;
@@ -167,28 +166,36 @@ public class ExceptionEventService {
         existing.setRiskAssessment(riskAssessment);
         existing.setProcessRemark(processRemark);
         existing.setProcessedAt(processedAt);
+
+        applyAccountStatus(existing, processMethod);
         return existing;
     }
 
     
-    private void applyAccountStatus(String account, String processMethod) {
-        if (processMethod == null || processMethod.isBlank()) {
-            return;
+    private void applyAccountStatus(ExceptionEvent event, String processMethod) {
+        String accountStatus = resolveAccountStatus(processMethod);
+        String account = event.getAccount();
+
+        if (accountStatus != null) {
+            if (account == null || account.isBlank()) {
+                log.warn("手動處理 {} 未帶帳號，略過帳號狀態 API", processMethod);
+            } else if (!accountStatusService.apply(account, accountStatus)) {
+                log.warn("手動處理 {} 呼叫帳號狀態 API 失敗，account={}，不影響事件更新", processMethod, account);
+            }
         }
-        String accountStatus = switch (processMethod.trim().toUpperCase()) {
+
+        notifyService.notifyProcessed(event, processMethod);
+    }
+
+    
+    private static String resolveAccountStatus(String processMethod) {
+        if (processMethod == null || processMethod.isBlank()) {
+            return null;
+        }
+        return switch (processMethod.trim().toUpperCase()) {
             case "LOCK_ACCOUNT" -> "locked";
             case "DISABLE_ACCOUNT" -> "disabled";
             default -> null;
         };
-        if (accountStatus == null) {
-            return;
-        }
-        if (account == null || account.isBlank()) {
-            log.warn("手動處理 [{}] 未帶帳號，略過帳號狀態 API", processMethod);
-            return;
-        }
-        if (!accountStatusService.apply(account, accountStatus)) {
-            log.warn("手動處理 [{}] 呼叫帳號狀態 API 失敗，account=[{}]，不影響事件更新", processMethod, account);
-        }
     }
 }

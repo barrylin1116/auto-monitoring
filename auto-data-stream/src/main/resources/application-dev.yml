@@ -4,8 +4,37 @@ app:
     access-token: ${MISF_LOGIN_ACCESS_TOKEN:2fbae02d-ef4c-31fd-ad64-be176fa7d4f9}
   topics:
     pattern: ".*_collecting_logs"
+  sms-mail:
+    mail:
+      enabled: ${MAIL_ENABLED:false}
+      msg-content-type: ${SMS_MAIL_MSG_CONTENT_TYPE:text/html;charset=UTF-8}
+      attachment:
+        content-type: ${SMS_MAIL_ATTACHMENT_CONTENT_TYPE:application/pdf}
+        encoding: ${SMS_MAIL_ATTACHMENT_ENCODING:Base64}
+      filename:
+        charset: ${SMS_MAIL_FILENAME_CHARSET:Big5}
+        encoding: ${SMS_MAIL_FILENAME_ENCODING:B}
+    sms:
+      enabled: ${SMS_ENABLED:false}
+      uri: ${SMS_MAIL_SMS_URI:http://10.7.168.80/LifeSMS/fpMsService.asmx}
+      token: ${SMS_MAIL_SMS_TOKEN:c77848a3-0d44-349f-9462-73270b0d8270}
+      system: ${SMS_MAIL_SMS_SYSTEM:auto-data-stream}
 
 spring:
+  mail:
+    host: ${SPRING_MAIL_HOST:10.7.160.12}
+    port: ${SPRING_MAIL_PORT:25}
+    username: ${SPRING_MAIL_USERNAME:eservice@twfhclife.com.tw}
+    password: ${SPRING_MAIL_PASSWORD:eService123}
+    properties:
+      mail:
+        smtp:
+          auth: ${SPRING_MAIL_SMTP_AUTH:false}
+          starttls:
+            enable: ${SPRING_MAIL_SMTP_STARTTLS:false}
+          connectiontimeout: ${SPRING_MAIL_SMTP_CONNECTIONTIMEOUT:5000}
+          timeout: ${SPRING_MAIL_SMTP_TIMEOUT:5000}
+          writetimeout: ${SPRING_MAIL_SMTP_WRITETIMEOUT:5000}
   redis:
     host: ${REDIS_HOST:192.168.28.188}
     port: ${REDIS_PORT:6379}
