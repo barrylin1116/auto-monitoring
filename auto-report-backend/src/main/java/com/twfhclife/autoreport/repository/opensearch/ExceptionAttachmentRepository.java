@@ -54,7 +54,7 @@ public class ExceptionAttachmentRepository {
     public List<ExceptionAttachment> findByEventId(String eventId) throws IOException {
         String body = "{\"size\":1000,"
                 + "\"_source\":{\"excludes\":[\"content\"]},"
-                + "\"query\":{\"term\":{\"eventId.keyword\":{\"value\":" + mapper.writeValueAsString(eventId) + "}}},"
+                + "\"query\":{\"term\":{\"eventId\":{\"value\":" + mapper.writeValueAsString(eventId) + "}}},"
                 + "\"sort\":[{\"uploadedAt\":{\"order\":\"desc\"}}]}";
         Request request = new Request("POST", "/" + INDEX + "/_search");
         request.setJsonEntity(body);

@@ -2,6 +2,7 @@ package com.twfhclife.autocollecting.service;
 
 import com.twfhclife.autocollecting.config.CollectProperties;
 import com.twfhclife.autocollecting.config.CollectProperties.LogSource;
+import com.twfhclife.autocollecting.config.CollectProperties.PatternConfig;
 import com.twfhclife.autocollecting.config.OtelProperties;
 import com.twfhclife.autocollecting.config.TelemetryProperties;
 import com.twfhclife.autocollecting.kafka.TopicResolver;
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Service;
 import java.io.File;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -56,6 +58,15 @@ public class LogTailerService implements InitializingBean, DisposableBean {
             return;
         }
         for (LogSource source : properties.getSources()) {
+            log.info("Log source name={}, path={}, bizName={}, encoding=UTF-8, line-pattern={}",
+                    source.getName(), source.getPath(), source.getBizName(), source.getLinePattern());
+            if (source.getPatterns() != null) {
+                for (PatternConfig pattern : source.getPatterns()) {
+                    log.info("Log source pattern: source={}, bizName={}, pattern={}, fields={}",
+                            source.getName(), pattern.getBizName(), pattern.getPattern(),
+                            pattern.getFields());
+                }
+            }
             startTailer(source, host);
         }
     }
@@ -81,8 +92,8 @@ public class LogTailerService implements InitializingBean, DisposableBean {
         KafkaTailerListener listener =
                 new KafkaTailerListener(kafkaTemplate, topicResolver, host, source,
                         telemetryProcessor, otelLogEmitter);
-        Tailer tailer = new Tailer(file, listener,
-                properties.getTailDelayMs(), !source.isFromBeginning(), false);
+        Tailer tailer = new Tailer(file, StandardCharsets.UTF_8, listener,
+                properties.getTailDelayMs(), !source.isFromBeginning(), false, 8192);
         Thread thread = new Thread(tailer, "log-tailer-" + source.getName());
         thread.start();
         tailers.add(tailer);

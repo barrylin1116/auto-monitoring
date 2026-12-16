@@ -50,3 +50,11 @@ rule "OFF_HOURS_LOGIN"
     then
         $e.addMatchedRule( "OFF_HOURS_LOGIN" );
 end
+
+// 偵測帳號遭暴力嘗試、異常登入：業務名稱包含 FORCE-LOGIN 時觸發
+rule "BRUTE_FORCE_LOGIN"
+    when
+        $e : LogEntry( bizName != null, bizName.contains("FORCE-LOGIN") )
+    then
+        $e.addMatchedRule( "BRUTE_FORCE_LOGIN" );
+end

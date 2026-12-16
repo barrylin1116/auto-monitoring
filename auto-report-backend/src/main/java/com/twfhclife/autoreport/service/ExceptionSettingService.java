@@ -14,6 +14,8 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class ExceptionSettingService {
 
+    private static final String AUTO_CLOSE_ONLY_EVENT_TYPE = "BRUTE_FORCE_LOGIN";
+
     private final ExceptionSettingRepository repository;
 
     public List<ExceptionSetting> findAll() throws IOException {
@@ -27,21 +29,39 @@ public class ExceptionSettingService {
     
     public ExceptionSetting save(ExceptionSetting setting) throws IOException {
         LocalDateTime now = LocalDateTime.now();
+        String autoProcess = transAutoProcess(setting);
+        String autoClose = transAutoClose(setting);
         Optional<ExceptionSetting> existing = repository.findBySystemTypeAndEventType(
                 setting.getSystemType(), setting.getEventType());
         if (existing.isPresent()) {
             ExceptionSetting current = existing.get();
-            current.setAutoProcess(setting.getAutoProcess());
+            current.setAutoProcess(autoProcess);
             current.setRiskLevel(setting.getRiskLevel());
-            current.setAutoClose(setting.getAutoClose());
+            current.setAutoClose(autoClose);
             current.setUpdatedAt(now);
             repository.put(current);
             return current;
         }
+        setting.setAutoProcess(autoProcess);
+        setting.setAutoClose(autoClose);
         setting.setCreatedAt(now);
         setting.setUpdatedAt(now);
         repository.put(setting);
         return setting;
+    }
+
+    private static String transAutoProcess(ExceptionSetting setting) {
+        if (AUTO_CLOSE_ONLY_EVENT_TYPE.equalsIgnoreCase(setting.getEventType())) {
+            return "NONE";
+        }
+        return setting.getAutoProcess();
+    }
+
+    private static String transAutoClose(ExceptionSetting setting) {
+        if (AUTO_CLOSE_ONLY_EVENT_TYPE.equalsIgnoreCase(setting.getEventType())) {
+            return "Y";
+        }
+        return setting.getAutoClose();
     }
 
     

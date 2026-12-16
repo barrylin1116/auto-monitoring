@@ -2,6 +2,7 @@ package com.twfhclife.autocollecting.parser;
 
 import com.twfhclife.autocollecting.config.CollectProperties.LogSource;
 import com.twfhclife.autocollecting.config.CollectProperties.PatternConfig;
+import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -16,6 +17,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 
+@Slf4j
 public final class ConfigurableLogMapper {
 
     private static final Map<String, Pattern> PATTERN_CACHE = new ConcurrentHashMap<>();
@@ -53,6 +55,8 @@ public final class ConfigurableLogMapper {
                 if (bizName != null && !bizName.isBlank()
                         && (pc.getBizName() == null || pc.getBizName().isBlank()
                         || !pc.getBizName().equals(bizName))) {
+                    log.debug("biz-pattern skip: source={}, bizName={}, patternBizName={}, pattern={}",
+                            source.getName(), bizName, pc.getBizName(), pc.getPattern());
                     continue;
                 }
                 Matcher matcher = compile(pc.getPattern()).matcher(message);
@@ -67,14 +71,20 @@ public final class ConfigurableLogMapper {
                         }
                     }
                     patternMatched = true;
+                    log.debug("biz-pattern hit: source={}, bizName={}, patternBizName={}, fieldCount={}, pattern={}",
+                            source.getName(), bizName, pc.getBizName(), out.size(), pc.getPattern());
                     break;
                 }
+                    log.debug("biz-pattern miss: source={}, bizName={}, patternBizName={}, pattern={}, message={}",
+                            source.getName(), bizName, pc.getBizName(), pc.getPattern(), message);
             }
         }
 
         
         
         if (patterns != null && !patterns.isEmpty() && !patternMatched) {
+            log.debug("biz-pattern not matched, skip line: source={}, bizName={}, message={}",
+                    source.getName(), bizName, message);
             return null;
         }
 

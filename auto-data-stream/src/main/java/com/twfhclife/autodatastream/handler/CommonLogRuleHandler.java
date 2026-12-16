@@ -112,7 +112,7 @@ public class CommonLogRuleHandler {
                     log.warn("autoProcess [{}] ({}) is fail, status change to pending.", account, action);
                 }
             }
-            ExceptionEvent event = writeExceptionEvent(entry, setting, account, rule, processed);
+            ExceptionEvent event = writeExceptionEvent(entry, setting, account, rule);
             notifyService.notifyAutoProcessed(event, action.name(), action != AutoProcessAction.NONE);
         }
     }
@@ -262,7 +262,7 @@ public class CommonLogRuleHandler {
 
     
     private ExceptionEvent writeExceptionEvent(LogEntry entry, ExceptionSetting setting, String account,
-                                               String rule, boolean processed) {
+                                               String rule) {
         long occurredAt = entry.getTimeMillis() > 0 ? entry.getTimeMillis() : System.currentTimeMillis();
         long now = System.currentTimeMillis();
         String sourceIp = extractSourceIp(entry);
@@ -281,7 +281,7 @@ public class CommonLogRuleHandler {
         event.setSourceIp(sourceIp);
         event.setDescription(describe(rule));
         event.setDetailDescription(describeDetail(rule));
-        event.setStatus(processed && autoClose ? EVENT_STATUS_CLOSED : EVENT_STATUS_PENDING);
+        event.setStatus(autoClose ? EVENT_STATUS_CLOSED : EVENT_STATUS_PENDING);
         event.setOccurredAt(occurredAt);
         event.setCreatedAt(now);
         List<String> relatedLogIds = entry.getRelatedLogIds(rule);

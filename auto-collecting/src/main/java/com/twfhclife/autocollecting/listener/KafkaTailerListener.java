@@ -76,16 +76,21 @@ public class KafkaTailerListener extends TailerListenerAdapter {
                     Matcher matcher = Pattern.compile(pc.getPattern()).matcher(line);
                     if (matcher.find()) {
                         resolvedBizName = pc.getBizName();
+                        log.debug("bizName resolved by pattern: source={}, bizName={}",
+                                source.getName(), resolvedBizName);
                         break;
                     }
                 }
             }
             entry.setBizName(resolvedBizName);
             if (entry.getBizName() == null) {
+                log.debug("skip line without bizName: source={}, line={}", source.getName(), line);
                 return;
             }
 
             if (!telemetryProcessor.process(entry)) {
+                log.debug("skip line by telemetry processor: source={}, bizName={}",
+                        source.getName(), entry.getBizName());
                 return;
             }
 
@@ -99,6 +104,8 @@ public class KafkaTailerListener extends TailerListenerAdapter {
                 String messageForMapping = entry.getBizName() != null ? line : entry.getMessage();
                 attributes = ConfigurableLogMapper.map(source, messageForMapping, entry.getBizName());
                 if (attributes == null) {
+                    log.debug("skip line, biz-pattern not matched: source={}, bizName={}",
+                            source.getName(), entry.getBizName());
                     return;
                 }
             } else {

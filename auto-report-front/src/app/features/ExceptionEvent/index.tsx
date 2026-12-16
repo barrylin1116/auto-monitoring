@@ -286,7 +286,11 @@ const ExceptionEventPage: React.FC = () => {
     }
     
     setDetail(record);
-    loadRelatedLogs(id);
+    if (record.eventType === 'BRUTE_FORCE_LOGIN') {
+      setRelatedLogs([]);
+    } else {
+      loadRelatedLogs(id);
+    }
     loadProcessRecords(id);
     setDetailLoading(true);
     try {
@@ -688,6 +692,7 @@ const ExceptionEventPage: React.FC = () => {
           </Descriptions>
         </Card>
 
+        {detail?.eventType !== 'BRUTE_FORCE_LOGIN' && (
         <Card bordered={false} size="small" styles={{ header: { backgroundColor: '#e6f4f3' } }} title="操作記錄" style={{ marginTop: 8 }}>
           <Table
             className="setting-holiday-table"
@@ -701,6 +706,7 @@ const ExceptionEventPage: React.FC = () => {
             locale={{ emptyText: '尚無相關記錄' }}
           />
         </Card>
+        )}
 
         {!isClosed && (
         <Card bordered={false} size="small" styles={{ header: { backgroundColor: '#e6f4f3' } }} title="處理資訊" style={{ marginTop: 8 }}>

@@ -62,8 +62,14 @@ public final class LogLineParser {
             ParsedLog parsed = parseWithPattern(line, source.getLinePattern(),
                     source.getLineFields(), bizName);
             if (parsed != null) {
+                log.debug("line-pattern hit: source={}, bizName={}, rawTime={}, level={}, message={}",
+                        source.getName(), parsed.getBizName(), parsed.getRawTime(),
+                        parsed.getLevel(), parsed.getMessage());
                 return parsed;
             }
+            log.debug("line-pattern miss: source={}, line={}", source.getName(), line);
+        } else if (source != null) {
+            log.debug("line-pattern not configured: source={}, line={}", source.getName(), line);
         }
         return new ParsedLog(null, 0, null, null, null, line.trim(), bizName);
     }

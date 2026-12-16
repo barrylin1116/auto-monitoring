@@ -112,7 +112,7 @@ public class ExceptionEventRepository {
         if (value == null || value.isBlank()) {
             return;
         }
-        filters.addObject().putObject("term").putObject(field + ".keyword").put("value", value.trim());
+        filters.addObject().putObject("term").putObject(field).put("value", value.trim());
     }
 
     private void addWildcard(ArrayNode filters, String field, String value) {
@@ -121,7 +121,7 @@ public class ExceptionEventRepository {
         }
         String escaped = value.trim().replace("\\", "\\\\")
                 .replace("*", "\\*").replace("?", "\\?");
-        filters.addObject().putObject("wildcard").putObject(field + ".keyword")
+        filters.addObject().putObject("wildcard").putObject(field)
                 .put("value", "*" + escaped + "*")
                 .put("case_insensitive", true);
     }

@@ -25,7 +25,7 @@ app:
       - name: misapi
         path: E:\\workspace\\log\\mis.log_3
         from-beginning: true
-        line-pattern: '^(?<ts>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3})\s+\[(?<level>\w+)\]\s+(?<trace>\S+)\s+\[(?<thread>[^\]]+)\]\s+\((?<logger>[^)]+)\)(?<message>\w+\s*:\s*.*)$'
+        line-pattern: '^(?<ts>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})\s+\[(?<level>\w+)\]\s+(?<trace>\S+)\s+\[(?<thread>[^\]]+)\]\s+\((?<logger>[^)]+)\)(?<message>\w+\s*-\s*.*)$'
         line-fields:
           ts: timestamp
           level: level
@@ -48,6 +48,21 @@ app:
               sourceArea: misf.login.source_area
               deviceInfo: misf.login.device_info
               loginMethod: misf.login.login_method
+          - pattern: '帳號[:：]\s*(?<account>.*?)\s*[,，]?\s*姓名[:：]\s*(?<name>.*?)\s*[,，]?\s*通路/分支[:：]\s*(?<branch>.*?)\s*[,，]?\s*角色[:：]\s*(?<role>.*?)\s*[,，]?\s*登入時間[:：]\s*(?<loginTime>.*?)\s*[,，]?\s*登出時間[:：]\s*(?<logoutTime>.*?)\s*[,，]?\s*登入結果[:：]\s*(?<loginResult>.*?)\s*[,，]?\s*失敗次數[:：]\s*(?<failCount>.*?)\s*[,，]?\s*來源IP[:：]\s*(?<sourceIp>.*?)\s*[,，]?\s*來源地區[:：]\s*(?<sourceArea>.*?)\s*[,，]?\s*狀置資訊[:：]\s*(?<deviceInfo>.*?)\s*[,，]?\s*登入方式[:：]\s*(?<loginMethod>.*?)\s*'
+            biz-name: MISF_FORCE-LOGIN
+            fields:
+              account: misf.force-login.account
+              name: misf.force-login.name
+              branch: misf.force-login.channel_branch
+              role: misf.force-login.role
+              loginTime: misf.force-login.login_time
+              logoutTime: misf.force-login.logout_time
+              loginResult: misf.force-login.login_result
+              failCount: misf.force-login.fail_count
+              sourceIp: misf.force-login.source_ip
+              sourceArea: misf.force-login.source_area
+              deviceInfo: misf.force-login.device_info
+              loginMethod: misf.force-login.login_method
           - pattern: '帳號[:：]\s*(?<account>[^,，]+)\s*[,，]\s*操作地址[:：]\s*(?<url>[^,，]+)\s*[,，]\s*操作[时時]間[:：]\s*(?<operationTime>\d{4}[-/]\d{2}[-/]\d{2} \d{2}:\d{2}:\d{2})\s*[,，]\s*功能/[画畫]面[:：]\s*(?<functionScreen>[^,，]+)\s*[,，]\s*操作[动動]作[:：]\s*(?<action>[^,，]+)\s*[,，]\s*操作[结結]果[:：]\s*(?<actionResult>[^,，]+)\s*[,，]\s*操作[内內]容[:：]\s*(?<actionContent>\{[\s\S]*\})\s*$'
             biz-name: MISF_OPERATION
             fields:
@@ -61,6 +76,8 @@ app:
         date-time-fields:
           - misf.login.login_time
           - misf.login.logout_time
+          - misf.force-login.login_time
+          - misf.force-login.logout_time
       - name: eservice_jd
         path: E:\\home\\twfhclife\\eservice_jd\\logs\\eservice_jd.log_3
         from-beginning: true
@@ -97,9 +114,25 @@ app:
               action: eservice_jd.operation.action
               actionContent: eservice_jd.operation.action_content
               actionResult: eservice_jd.operation.action_result
+          - pattern: '帳號[:：]\s*(?<account>.*?)\s*[,，]?\s*姓名[:：]\s*(?<name>.*?)\s*[,，]?\s*通路/分支[:：]\s*(?<branch>.*?)\s*[,，]?\s*角色[:：]\s*(?<role>.*?)\s*[,，]?\s*登入時間[:：]\s*(?<loginTime>.*?)\s*[,，]?\s*登出時間[:：]\s*(?<logoutTime>.*?)\s*[,，]?\s*登入結果[:：]\s*(?<loginResult>.*?)\s*[,，]?\s*失敗次數[:：]\s*(?<failCount>.*?)\s*[,，]?\s*來源IP[:：]\s*(?<sourceIp>.*?)\s*[,，]?\s*來源地區[:：]\s*(?<sourceArea>.*?)\s*[,，]?\s*狀置資訊[:：]\s*(?<deviceInfo>.*?)\s*[,，]?\s*登入方式[:：]\s*(?<loginMethod>.*?)\s*'
+            biz-name: ESERVICE_JD_FORCE-LOGIN
+            fields:
+              account: eservice_jd.force-login.account
+              name: eservice_jd.force-login.name
+              branch: eservice_jd.force-login.channel_branch
+              role: eservice_jd.force-login.role
+              loginTime: eservice_jd.force-login.login_time
+              logoutTime: eservice_jd.force-login.logout_time
+              loginResult: eservice_jd.force-login.login_result
+              failCount: eservice_jd.force-login.fail_count
+              sourceIp: eservice_jd.force-login.source_ip
+              sourceArea: eservice_jd.force-login.source_area
+              deviceInfo: eservice_jd.force-login.device_info
+              loginMethod: eservice_jd.force-login.login_method
         date-time-fields:
           - eservice_jd.operation.time
           - eservice_jd.login.login_time
+          - eservice_jd.force-login.login_time
   kafka:
     topics:
       suffix: _collecting_logs

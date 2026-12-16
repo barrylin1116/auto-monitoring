@@ -67,22 +67,6 @@ public class OpenSearchIndexInitializer implements ApplicationRunner {
             }
             """;
 
-    private static final String OPERATION_LOG_MAPPING = """
-            {
-              "mappings": {
-                "properties": {
-                  "systemType":   { "type": "keyword" },
-                  "account":      { "type": "keyword" },
-                  "operatedAt":   { "type": "long" },
-                  "functionName": { "type": "keyword" },
-                  "action":       { "type": "keyword" },
-                  "content":      { "type": "keyword" },
-                  "result":       { "type": "keyword" }
-                }
-              }
-            }
-            """;
-
     private static final String EXCEPTION_EVENT_MAPPING = """
             {
               "mappings": {

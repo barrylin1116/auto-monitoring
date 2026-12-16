@@ -34,7 +34,7 @@ public class ExceptionProcessRecordRepository {
 
     
     public List<ExceptionProcessRecord> findByEventId(String eventId) throws IOException {
-        String body = "{\"size\":1000,\"query\":{\"term\":{\"eventId.keyword\":{\"value\":"
+        String body = "{\"size\":1000,\"query\":{\"term\":{\"eventId\":{\"value\":"
                 + mapper.writeValueAsString(eventId) + "}}},"
                 + "\"sort\":[{\"processedAt\":{\"order\":\"desc\"}}]}";
         Request request = new Request("POST", "/" + INDEX + "/_search");

@@ -87,6 +87,8 @@ const ExceptionSettingPage: React.FC = () => {
   const systemTypeLabels = useMemo(() => toLabels(systemType), [systemType]);
   const eventTypeOptions = useMemo(() => toOptions(matchedRule), [matchedRule]);
   const eventTypeLabels = useMemo(() => toLabels(matchedRule), [matchedRule]);
+  const selectedEventType = Form.useWatch('eventType', form);
+  const autoCloseOnly = selectedEventType === 'BRUTE_FORCE_LOGIN';
 
   
   const filteredList = useMemo(
@@ -149,9 +151,9 @@ const ExceptionSettingPage: React.FC = () => {
     form.setFieldsValue({
       systemType: record.systemType,
       eventType: record.eventType,
-      autoProcess: record.autoProcess ?? 'NONE',
+      autoProcess: record.eventType === 'BRUTE_FORCE_LOGIN' ? 'NONE' : record.autoProcess ?? 'NONE',
       riskLevel: record.riskLevel ?? 'MEDIUM',
-      autoClose: record.autoClose ?? 'N'
+      autoClose: record.eventType === 'BRUTE_FORCE_LOGIN' ? 'Y' : record.autoClose ?? 'N'
     });
     setModalOpen(true);
   };
@@ -182,12 +184,14 @@ const ExceptionSettingPage: React.FC = () => {
 
   
   const handleValuesChange = async (changed: Partial<ExceptionSettingValues>) => {
-    if (!('systemType' in changed)) {
-      return;
+    if ('systemType' in changed) {
+      const systemType = changed.systemType;
+      if (!systemType) {
+        form.setFieldsValue({ eventType: undefined, autoProcess: 'NONE', riskLevel: 'MEDIUM', autoClose: 'N' });
+      }
     }
-    const systemType = changed.systemType;
-    if (!systemType) {
-      form.setFieldsValue({ eventType: undefined, autoProcess: 'NONE', riskLevel: 'MEDIUM', autoClose: 'N' });
+    if ('eventType' in changed && changed.eventType === 'BRUTE_FORCE_LOGIN') {
+      form.setFieldsValue({ autoProcess: 'NONE', autoClose: 'Y' });
     }
   };
 
@@ -198,9 +202,9 @@ const ExceptionSettingPage: React.FC = () => {
     const payload: ExceptionSettingPayload = {
       systemType: values.systemType,
       eventType: values.eventType,
-      autoProcess: values.autoProcess,
+      autoProcess: values.eventType === 'BRUTE_FORCE_LOGIN' ? 'NONE' : values.autoProcess,
       riskLevel: values.riskLevel ?? 'MEDIUM',
-      autoClose: values.autoClose ?? 'N'
+      autoClose: values.eventType === 'BRUTE_FORCE_LOGIN' ? 'Y' : values.autoClose ?? 'N'
     };
     setSaving(true);
     try {
@@ -413,7 +417,10 @@ render: (_, record) => (
               name="autoProcess"
               rules={[{ required: true, message: '請選擇自動處理' }]}
             >
-              <Radio.Group options={AUTO_PROCESS_OPTIONS} />
+              <Radio.Group
+                options={autoCloseOnly ? AUTO_PROCESS_OPTIONS.filter((o) => o.value === 'NONE') : AUTO_PROCESS_OPTIONS}
+                disabled={autoCloseOnly}
+              />
             </Form.Item>
 
             <Form.Item
@@ -421,7 +428,10 @@ render: (_, record) => (
               name="autoClose"
               rules={[{ required: true, message: '請選擇是否自動結案' }]}
             >
-              <Radio.Group options={AUTO_CLOSE_OPTIONS} />
+              <Radio.Group
+                options={autoCloseOnly ? AUTO_CLOSE_OPTIONS.filter((o) => o.value === 'Y') : AUTO_CLOSE_OPTIONS}
+                disabled={autoCloseOnly}
+              />
             </Form.Item>
           </div>
         </Form>
