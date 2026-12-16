@@ -147,3 +147,7 @@ app:
       add-processed-at: true
       redact-regexes:
         - "(?i)(password|passwd|pwd|token|secret|api[_-]?key)=([^&\\s,\"]+)"
+
+logging:
+  level:
+    com.twfhclife.autocollecting: DEBUG
