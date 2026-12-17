@@ -7,15 +7,17 @@ import function com.twfhclife.autodatastream.model.LogEntry.getAttr;
 global TimeCheckerService timeCheckerService;
 global String systemPrefix;
 
-// 單日同一 URL 為 PolicyDetail 超過 50 筆（僅處理 bizName 以 OPERATION 結尾的業務）
+// 單日同一帳號、同一 URL 為 PolicyDetail 超過 50 筆（僅處理 bizName 以 OPERATION 結尾的業務）
 rule "TOO_MANY_DAILY_CASE_DETAILS"
     when
         $e : LogEntry( bizName != null, bizName.endsWith("OPERATION") )
         $url : String() from getAttr($e.attributes, systemPrefix, "url")
         eval( "PolicyDetail".equals($url) )
+        $acc : String() from getAttr($e.attributes, systemPrefix, "account")
         $logs : java.util.List( size > 50 ) from collect(
             LogEntry( bizName == $e.bizName,
                       getAttr(attributes, systemPrefix, "url") == $url,
+                      getAttr(attributes, systemPrefix, "account") == $acc,
                       dayKey == $e.dayKey ) )
     then
         $e.addMatchedRule( "TOO_MANY_DAILY_CASE_DETAILS", $logs );
@@ -53,17 +55,17 @@ rule "TOO_MANY_CASE_WITHDRAWAL"
         $e.addMatchedRule( "TOO_MANY_CASE_WITHDRAWAL", $logs );
 end
 
-// 同一 URL 為 PolicyDetail + action_result 單日查詢超過 10 次（僅處理 bizName 以 OPERATION 結尾的業務）
+// 同一 URL 為 PolicyDetail + action_content 單日查詢超過 10 次（僅處理 bizName 以 OPERATION 結尾的業務）
 rule "TOO_MANY_DAILY_CASE_QUERY"
     when
         $e : LogEntry( bizName != null, bizName.endsWith("OPERATION") )
         $url : String() from getAttr($e.attributes, systemPrefix, "url")
         eval( "PolicyDetail".equals($url) )
-        $actionResult : String() from getAttr($e.attributes, systemPrefix, "action_result")
+        $actionContent : String() from getAttr($e.attributes, systemPrefix, "action_content")
         $logs : java.util.List( size > 10 ) from collect(
             LogEntry( bizName == $e.bizName,
                       getAttr(attributes, systemPrefix, "url") == $url,
-                      getAttr(attributes, systemPrefix, "action_result") == $actionResult,
+                      getAttr(attributes, systemPrefix, "action_content") == $actionContent,
                       dayKey == $e.dayKey ) )
     then
         $e.addMatchedRule( "TOO_MANY_DAILY_CASE_QUERY", $logs );
