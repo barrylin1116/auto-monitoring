@@ -30,8 +30,8 @@ public class TimeCheckerService {
     static final String HOLIDAY_INDEX = "holiday_setting";
 
     
-    static final int NON_WORK_START_HOUR = 22;
-    static final int NON_WORK_END_HOUR = 6;
+    static final int NON_WORK_START_HOUR = 16;
+    static final int NON_WORK_END_HOUR = 17;
 
     
     static final int MAX_CACHE_DATES = 370;
