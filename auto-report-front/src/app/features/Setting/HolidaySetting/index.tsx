@@ -10,6 +10,7 @@ import {
   fetchHolidaySettings,
   saveHolidaySetting
 } from 'app/core/services/holidaySettingService';
+import LoadingSpinner from 'app/common/components/Spinner/LoadingSpinner';
 
 interface HolidayFormValues {
   holidayDate: Dayjs;
@@ -28,11 +29,14 @@ const HolidaySettingPage: React.FC = () => {
   const [form] = Form.useForm<HolidayFormValues>();
   const [list, setList] = useState<HolidaySetting[]>([]);
   const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [deletingDate, setDeletingDate] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [tableHeight, setTableHeight] = useState<number>(() =>
     Math.max(TABLE_MIN_HEIGHT, window.innerHeight - TABLE_CHROME_HEIGHT)
   );
+  const overlayVisible = submitting || deletingDate !== null;
 
   
   useEffect(() => {
@@ -76,6 +80,7 @@ const HolidaySettingPage: React.FC = () => {
   
   const handleSet = async (values: HolidayFormValues) => {
     const date = values.holidayDate.format('YYYY-MM-DD');
+    setSubmitting(true);
     try {
       await saveHolidaySetting({ holidayDate: date, remark: values.remark });
       form.resetFields();
@@ -87,17 +92,22 @@ const HolidaySettingPage: React.FC = () => {
       notifySuccess('已設為節假日');
     } catch {
       notifyError('保存失敗', '請確認後端服務是否啟動');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   
   const handleDelete = async (holidayDate: string) => {
+    setDeletingDate(holidayDate);
     try {
       await deleteHolidaySetting(holidayDate);
       notifySuccess('已取消節假日');
       await refresh();
     } catch {
       notifyError('刪除失敗', '請確認後端服務是否啟動');
+    } finally {
+      setDeletingDate(null);
     }
   };
 
@@ -125,7 +135,12 @@ const HolidaySettingPage: React.FC = () => {
         <Button
           type="primary"
           danger
-          onClick={() => notifyConfirm('確定取消此節假日？', () => handleDelete(record.holidayDate))}
+          disabled={deletingDate === record.holidayDate}
+          onClick={() =>
+            notifyConfirm('確定取消此節假日？', () => {
+              void handleDelete(record.holidayDate);
+            })
+          }
         >
           刪除
         </Button>
@@ -135,6 +150,7 @@ const HolidaySettingPage: React.FC = () => {
 
   return (
     <ConfigProvider componentSize="large" theme={{ token: { colorPrimary: '#348d8f' } }}>
+      <LoadingSpinner visible={overlayVisible} />
       <Card bordered={false} className="setting-query-card">
         <Form
           form={form}
@@ -159,7 +175,7 @@ const HolidaySettingPage: React.FC = () => {
           </Form.Item>
 
           <div className="setting-form-actions">
-            <Button type="primary" htmlType="submit">
+            <Button type="primary" htmlType="submit" disabled={submitting}>
               設為節假日
             </Button>
           </div>
@@ -170,7 +186,7 @@ const HolidaySettingPage: React.FC = () => {
         <Table
           className="setting-holiday-table"
           rowKey={(record) => record.holidayDate}
-          loading={loading}
+          loading={loading && !overlayVisible}
           dataSource={list}
           columns={columns}
           scroll={{ y: tableHeight }}

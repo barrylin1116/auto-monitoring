@@ -41,6 +41,7 @@ import {
 } from 'app/core/services/exceptionEventService';
 import { useConfig } from 'app/store/config/hooks';
 import { useAuth } from 'app/store/auth/hooks';
+import LoadingSpinner from 'app/common/components/Spinner/LoadingSpinner';
 
 const PAGE_SIZE = 8;
 
@@ -179,6 +180,8 @@ const ExceptionEventPage: React.FC = () => {
   const [processForm] = Form.useForm<ProcessFormValues>();
   const [list, setList] = useState<ExceptionEvent[]>([]);
   const [loading, setLoading] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [viewingId, setViewingId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [query, setQuery] = useState<ExceptionEventQuery>({});
@@ -191,6 +194,7 @@ const ExceptionEventPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [closing, setClosing] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [removingAttachment, setRemovingAttachment] = useState(false);
   const [fileList, setFileList] = useState<UploadFile[]>([]);
   const [tableHeight, setTableHeight] = useState<number>(() =>
     Math.max(TABLE_MIN_HEIGHT, window.innerHeight - TABLE_CHROME_HEIGHT)
@@ -237,10 +241,15 @@ const ExceptionEventPage: React.FC = () => {
     
   }, []);
 
-  const handleSearch = (values: ExceptionEventQuery) => {
+  const handleSearch = async (values: ExceptionEventQuery) => {
     setQuery(values);
     setPage(1);
-    loadList(1, values);
+    setSearching(true);
+    try {
+      await loadList(1, values);
+    } finally {
+      setSearching(false);
+    }
   };
 
   const handleClear = () => {
@@ -293,6 +302,7 @@ const ExceptionEventPage: React.FC = () => {
     }
     loadProcessRecords(id);
     setDetailLoading(true);
+    setViewingId(id);
     try {
       const fresh = await fetchExceptionEvent(id);
       setDetail(fresh);
@@ -305,6 +315,7 @@ const ExceptionEventPage: React.FC = () => {
       notifyError('讀取異常事件詳情失敗', '請確認後端服務是否啟動');
     } finally {
       setDetailLoading(false);
+      setViewingId(null);
     }
   };
 
@@ -361,6 +372,7 @@ const ExceptionEventPage: React.FC = () => {
       setFileList((prev) => prev.filter((item) => item.uid !== file.uid));
       return;
     }
+    setRemovingAttachment(true);
     try {
       await deleteExceptionAttachment(id);
       setDetail((prev) =>
@@ -371,6 +383,8 @@ const ExceptionEventPage: React.FC = () => {
       notifySuccess('附件已刪除');
     } catch {
       notifyError('附件刪除失敗', '請確認後端服務是否啟動');
+    } finally {
+      setRemovingAttachment(false);
     }
   };
 
@@ -408,26 +422,30 @@ const ExceptionEventPage: React.FC = () => {
     } catch {
       return;
     }
-    notifyConfirm('確定要結案嗎？結案後狀態將設為「已結案」。', async () => {
-      setClosing(true);
-      try {
-        await updateExceptionEvent(id, {
-          ...toProcessPayload(values),
-          status: 'CLOSED',
-          action: 'CLOSE'
-        });
-        notifySuccess('已結案');
-        await loadList(page, query);
-        handleCloseDetail();
-      } catch {
-        notifyError('結案失敗', '請確認後端服務是否啟動');
-      } finally {
-        setClosing(false);
-      }
+    notifyConfirm('確定要結案嗎？結案後狀態將設為「已結案」。', () => {
+      void (async () => {
+        setClosing(true);
+        try {
+          await updateExceptionEvent(id, {
+            ...toProcessPayload(values),
+            status: 'CLOSED',
+            action: 'CLOSE'
+          });
+          notifySuccess('已結案');
+          await loadList(page, query);
+          handleCloseDetail();
+        } catch {
+          notifyError('結案失敗', '請確認後端服務是否啟動');
+        } finally {
+          setClosing(false);
+        }
+      })();
     });
   };
 
   const isClosed = detail?.status === 'CLOSED';
+  const overlayVisible =
+    searching || !!viewingId || saving || closing || uploading || removingAttachment;
 
   const renderRisk = (value?: string | null) => {
     if (!value) return '-';
@@ -498,7 +516,7 @@ const ExceptionEventPage: React.FC = () => {
       width: 90,
       align: 'center',
       render: (_, record) => (
-        <Button type="link" onClick={() => handleView(record)}>
+        <Button type="link" disabled={!!viewingId} onClick={() => handleView(record)}>
           查看
         </Button>
       )
@@ -574,6 +592,7 @@ const ExceptionEventPage: React.FC = () => {
 
   return (
     <ConfigProvider componentSize="large" theme={{ token: { colorPrimary: '#348d8f' } }}>
+      <LoadingSpinner visible={overlayVisible} />
       <Card bordered={false} className="setting-query-card">
         <Form form={form} className="loginlog-query-form" onFinish={handleSearch}>
           <div className="query-form-row">
@@ -598,7 +617,7 @@ const ExceptionEventPage: React.FC = () => {
             </Form.Item>
           </div>
           <div className="query-form-actions">
-            <Button type="primary" htmlType="submit">
+            <Button type="primary" htmlType="submit" disabled={searching}>
               查詢
             </Button>
             <Button htmlType="button" onClick={handleClear}>
@@ -612,7 +631,7 @@ const ExceptionEventPage: React.FC = () => {
         <Table
           className="setting-holiday-table"
           rowKey={(record, index) => record.id || `${record.account || ''}-${index ?? ''}`}
-          loading={loading}
+          loading={loading && !overlayVisible}
           dataSource={list}
           columns={columns}
           scroll={{ x: 1260, y: tableHeight }}
@@ -643,8 +662,7 @@ const ExceptionEventPage: React.FC = () => {
             <Button
               type="primary"
               style={{ marginLeft: 8 }}
-              loading={saving}
-              disabled={isClosed}
+              disabled={isClosed || saving || closing}
               onClick={handleSave}
             >
               存儲
@@ -652,8 +670,7 @@ const ExceptionEventPage: React.FC = () => {
             <Button
               danger
               style={{ marginLeft: 8 }}
-              loading={closing}
-              disabled={isClosed}
+              disabled={isClosed || saving || closing}
               onClick={handleClose}
             >
               結案
@@ -662,7 +679,7 @@ const ExceptionEventPage: React.FC = () => {
         }
       >
         <Card bordered={false} size="small" styles={{ header: { backgroundColor: '#e6f4f3' } }} title="事件資訊">
-          <Spin spinning={detailLoading}>
+          <Spin spinning={detailLoading && !viewingId}>
             <Descriptions column={2} bordered size="small">
               <Descriptions.Item label="事件編號">{detail?.eventNo || '-'}</Descriptions.Item>
               <Descriptions.Item label="使用者帳號">{detail?.account || '-'}</Descriptions.Item>
@@ -776,7 +793,7 @@ const ExceptionEventPage: React.FC = () => {
                           if (file.url) window.open(file.url);
                         }}
                       >
-                        <Button icon={<UploadOutlined />} loading={uploading}>
+                        <Button icon={<UploadOutlined />} disabled={uploading || removingAttachment}>
                           選擇檔案（可多選）
                         </Button>
                       </Upload>

@@ -9,6 +9,7 @@ import LoginForm from './LoginForm';
 import { useLoginCaptcha } from './useLoginCaptcha';
 import { Path } from 'app/core/router/paths';
 import { login } from 'app/core/services/loginService';
+import LoadingSpinner from 'app/common/components/Spinner/LoadingSpinner';
 
 import homeImg from 'assets/img/pic/Home.jpg';
 import userIcon from 'assets/img/pic/icon_friends-green.png';
@@ -69,6 +70,7 @@ const LoginMain: React.FC = () => {
   const [form] = Form.useForm<LoginFormValues>();
   const { validateField, validateForm } = useYupValidator(schema);
   const [errors, setErrors] = useState<Partial<Record<keyof LoginFormValues, string>>>({});
+  const [submitting, setSubmitting] = useState(false);
   const history = useHistory();
   const dispatch = useDispatch();
 
@@ -83,21 +85,26 @@ const LoginMain: React.FC = () => {
     }
 
     const { memberId, passPhrase, captchaCode } = values;
-    const result = await login(memberId, passPhrase, captchaId, captchaCode);
+    setSubmitting(true);
+    try {
+      const result = await login(memberId, passPhrase, captchaId, captchaCode);
 
-    if (result.success) {
-      dispatch(loginSuccess(memberId, result.token || ''));
-      dispatch(fetchConfigRequest());
-      history.push(Path.EXCEPTION_EVENT);
-      return;
-    }
+      if (result.success) {
+        dispatch(loginSuccess(memberId, result.token || ''));
+        dispatch(fetchConfigRequest());
+        history.push(Path.EXCEPTION_EVENT);
+        return;
+      }
 
-    
-    fetchCaptcha();
-    if (result.errorType === 'captcha') {
-      setErrors((prev) => ({ ...prev, captchaCode: '驗證碼錯誤' }));
-    } else {
-      notifyError(result.message);
+      
+      fetchCaptcha();
+      if (result.errorType === 'captcha') {
+        setErrors((prev) => ({ ...prev, captchaCode: '驗證碼錯誤' }));
+      } else {
+        notifyError(result.message);
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -124,6 +131,7 @@ const LoginMain: React.FC = () => {
 
   return (
     <ConfigProvider theme={globalTheme}>
+      <LoadingSpinner visible={submitting} />
       <div className="login-page">
         {}
         <header className="login-page-header">
@@ -156,6 +164,7 @@ const LoginMain: React.FC = () => {
                     errors={errors}
                     captchaImg={captchaImg}
                     captchaLoading={captchaLoading}
+                    submitting={submitting}
                     onRefreshCaptcha={fetchCaptcha}
                     onFinish={handleFinish}
                     onValuesChange={handleValuesChange}

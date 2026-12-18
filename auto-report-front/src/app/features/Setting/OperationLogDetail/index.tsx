@@ -5,6 +5,7 @@ import { notifyError } from 'app/common/utils/notify';
 import { toOptions } from 'app/core/services/configService';
 import { OperationLog, OperationLogQuery, fetchOperationLogs } from 'app/core/services/operationLogService';
 import { useConfig } from 'app/store/config/hooks';
+import LoadingSpinner from 'app/common/components/Spinner/LoadingSpinner';
 
 const PAGE_SIZE = 8;
 
@@ -33,6 +34,7 @@ const OperationLogDetailPage: React.FC = () => {
   const [form] = Form.useForm<OperationLogQuery>();
   const [list, setList] = useState<OperationLog[]>([]);
   const [loading, setLoading] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [query, setQuery] = useState<OperationLogQuery>({});
@@ -63,10 +65,15 @@ const OperationLogDetailPage: React.FC = () => {
     }
   };
 
-  const handleSearch = (values: OperationLogQuery) => {
+  const handleSearch = async (values: OperationLogQuery) => {
     setQuery(values);
     setPage(1);
-    loadList(1, values);
+    setSearching(true);
+    try {
+      await loadList(1, values);
+    } finally {
+      setSearching(false);
+    }
   };
 
   const handleClear = () => {
@@ -118,6 +125,7 @@ const OperationLogDetailPage: React.FC = () => {
 
   return (
     <ConfigProvider componentSize="large" theme={{ token: { colorPrimary: '#348d8f' } }}>
+      <LoadingSpinner visible={searching} />
       <Card bordered={false} className="setting-query-card">
         <Form form={form} className="loginlog-query-form" onFinish={handleSearch}>
           <div className="query-form-row">
@@ -137,7 +145,7 @@ const OperationLogDetailPage: React.FC = () => {
             </Form.Item>
           </div>
           <div className="query-form-actions">
-            <Button type="primary" htmlType="submit">
+            <Button type="primary" htmlType="submit" disabled={searching}>
               查詢
             </Button>
             <Button htmlType="button" onClick={handleClear}>
@@ -154,7 +162,7 @@ const OperationLogDetailPage: React.FC = () => {
             record.id ||
             `${record.systemType || ''}-${record.account || ''}-${record.operationTime ?? ''}-${index ?? ''}`
           }
-          loading={loading}
+          loading={loading && !searching}
           dataSource={list}
           columns={columns}
           scroll={{ x: 1020, y: tableHeight }}

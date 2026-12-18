@@ -10,6 +10,7 @@ import {
 } from 'app/core/services/loginRecordService';
 import {toOptions} from "../../../core/services/configService";
 import {useConfig} from "../../../store/config/hooks";
+import LoadingSpinner from 'app/common/components/Spinner/LoadingSpinner';
 
 
 interface LoginQueryForm extends LoginRecordQuery {
@@ -42,6 +43,7 @@ const LoginLogDetailPage: React.FC = () => {
   const [form] = Form.useForm<LoginQueryForm>();
   const [list, setList] = useState<LoginRecord[]>([]);
   const [loading, setLoading] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [query, setQuery] = useState<LoginRecordQuery>({});
@@ -74,7 +76,7 @@ const LoginLogDetailPage: React.FC = () => {
   };
 
   
-  const handleSearch = (values: LoginQueryForm) => {
+  const handleSearch = async (values: LoginQueryForm) => {
     if (!values.system) {
       notifyInfo('請選擇系統別', '');
       return;
@@ -90,7 +92,12 @@ const LoginLogDetailPage: React.FC = () => {
     };
     setQuery(payload);
     setPage(1);
-    loadList(1, payload);
+    setSearching(true);
+    try {
+      await loadList(1, payload);
+    } finally {
+      setSearching(false);
+    }
   };
 
   
@@ -179,6 +186,7 @@ const LoginLogDetailPage: React.FC = () => {
 
   return (
     <ConfigProvider componentSize="large" theme={{ token: { colorPrimary: '#348d8f' } }}>
+      <LoadingSpinner visible={searching} />
       <Card bordered={false} className="setting-query-card">
         <Form form={form} className="loginlog-query-form" onFinish={handleSearch}>
           <div className="query-form-row">
@@ -207,7 +215,7 @@ const LoginLogDetailPage: React.FC = () => {
             </Form.Item>
           </div>
           <div className="query-form-actions">
-            <Button type="primary" htmlType="submit">
+            <Button type="primary" htmlType="submit" disabled={searching}>
               查詢
             </Button>
             <Button htmlType="button" onClick={handleClear}>
@@ -223,7 +231,7 @@ const LoginLogDetailPage: React.FC = () => {
           rowKey={(record, index) =>
             `${record.account || ''}-${record.loginTime || ''}-${index ?? ''}`
           }
-          loading={loading}
+          loading={loading && !searching}
           dataSource={list}
           columns={columns}
           scroll={{ x: 1550, y: tableHeight }}

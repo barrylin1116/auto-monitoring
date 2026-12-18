@@ -14,6 +14,7 @@ import {
   saveExceptionSetting
 } from 'app/core/services/exceptionSettingService';
 import { useConfig } from 'app/store/config/hooks';
+import LoadingSpinner from 'app/common/components/Spinner/LoadingSpinner';
 
 export const AUTO_PROCESS_OPTIONS = [
   { value: 'NONE', label: '無' },
@@ -78,6 +79,7 @@ const ExceptionSettingPage: React.FC = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingSystemType, setEditingSystemType] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [deletingKey, setDeletingKey] = useState<string | null>(null);
   const [tableHeight, setTableHeight] = useState<number>(() =>
     Math.max(TABLE_MIN_HEIGHT, window.innerHeight - TABLE_CHROME_HEIGHT)
   );
@@ -89,6 +91,7 @@ const ExceptionSettingPage: React.FC = () => {
   const eventTypeLabels = useMemo(() => toLabels(matchedRule), [matchedRule]);
   const selectedEventType = Form.useWatch('eventType', form);
   const autoCloseOnly = selectedEventType === 'BRUTE_FORCE_LOGIN';
+  const overlayVisible = saving || deletingKey !== null;
 
   
   const filteredList = useMemo(
@@ -160,12 +163,16 @@ const ExceptionSettingPage: React.FC = () => {
 
   
   const handleDelete = async (systemType: string, eventType: string) => {
+    const key = `${systemType}_${eventType}`;
+    setDeletingKey(key);
     try {
       await deleteExceptionSetting(systemType, eventType);
       notifySuccess('異常設定已刪除');
       await loadList();
     } catch {
       notifyError('刪除失敗', '請確認後端服務是否啟動');
+    } finally {
+      setDeletingKey(null);
     }
   };
 
@@ -270,7 +277,9 @@ const ExceptionSettingPage: React.FC = () => {
       key: 'action',
       width: 160,
       align: 'center',
-render: (_, record) => (
+render: (_, record) => {
+        const rowKey = `${record.systemType}_${record.eventType}`;
+        return (
         <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
           <Button type="primary" onClick={() => handleOpenEdit(record)}>
             修改
@@ -278,19 +287,24 @@ render: (_, record) => (
           <Button
             type="primary"
             danger
+            disabled={deletingKey === rowKey}
             onClick={() =>
-              notifyConfirm('確定刪除此異常設定？', () => handleDelete(record.systemType, record.eventType))
+              notifyConfirm('確定刪除此異常設定？', () => {
+                void handleDelete(record.systemType, record.eventType);
+              })
             }
           >
             刪除
           </Button>
         </div>
-      )
+        );
+      }
     }
   ];
 
   return (
     <ConfigProvider componentSize="large" theme={{ token: { colorPrimary: '#348d8f' } }}>
+      <LoadingSpinner visible={overlayVisible} />
       <Card bordered={false} className="setting-query-card">
         <Form
           form={queryForm}
@@ -337,7 +351,7 @@ render: (_, record) => (
         <Table
           className="setting-holiday-table"
           rowKey={(record) => `${record.systemType}_${record.eventType}`}
-          loading={loading}
+          loading={loading && !overlayVisible}
           dataSource={filteredList}
           columns={columns}
           scroll={{ y: tableHeight }}
@@ -357,7 +371,7 @@ render: (_, record) => (
             <Button
               type="primary"
               style={{ marginLeft: 8 }}
-              loading={saving}
+              disabled={saving}
               onClick={() => form.submit()}
             >
               儲存

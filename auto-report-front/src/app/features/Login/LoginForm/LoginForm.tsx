@@ -10,6 +10,7 @@ interface LoginFormProps {
   errors: Partial<Record<keyof LoginFormValues, string>>;
   captchaImg: string;
   captchaLoading: boolean | undefined;
+  submitting?: boolean;
   onRefreshCaptcha: () => void;
   onFinish?: (values: any) => void;
   onValuesChange?: (changedValues: any, allValues: any) => void;
@@ -21,6 +22,7 @@ const LoginForm: React.FC<LoginFormProps> = ({
   errors,
   captchaImg,
   captchaLoading,
+  submitting,
   onRefreshCaptcha,
   onFinish,
   onValuesChange
@@ -79,7 +81,7 @@ const LoginForm: React.FC<LoginFormProps> = ({
         />
       </Form.Item>
 
-      <Button type="primary" block size="large" htmlType="submit" style={{ marginTop: 12 }}>
+      <Button type="primary" block size="large" htmlType="submit" disabled={submitting} style={{ marginTop: 12 }}>
         登入
       </Button>
     </Form>
