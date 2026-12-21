@@ -30,8 +30,8 @@ public class TimeCheckerService {
     static final String HOLIDAY_INDEX = "holiday_setting";
 
     
-    static final int NON_WORK_START_HOUR = 16;
-    static final int NON_WORK_END_HOUR = 17;
+    static final int NON_WORK_START_HOUR = 22;
+    static final int NON_WORK_END_HOUR = 6;
 
     
     static final int MAX_CACHE_DATES = 370;
@@ -106,6 +106,18 @@ public class TimeCheckerService {
             return false;
         }
         int hour = Instant.ofEpochMilli(timeMillis).atZone(ZoneId.systemDefault()).getHour();
+        return inNonWorkHours(hour);
+    }
+
+    /**
+     * 判斷小時是否落在非上班時段（含起始小時、不含結束小時）。
+     * 起始 <= 結束：同一天內的時段（例如 16～17），兩個條件須同時成立；
+     * 起始 > 結束：跨午夜的時段（例如 22～6），符合其中一段即可。
+     */
+    static boolean inNonWorkHours(int hour) {
+        if (NON_WORK_START_HOUR <= NON_WORK_END_HOUR) {
+            return hour >= NON_WORK_START_HOUR && hour < NON_WORK_END_HOUR;
+        }
         return hour >= NON_WORK_START_HOUR || hour < NON_WORK_END_HOUR;
     }
 
