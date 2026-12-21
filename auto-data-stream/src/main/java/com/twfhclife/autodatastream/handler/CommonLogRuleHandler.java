@@ -48,9 +48,6 @@ public class CommonLogRuleHandler {
     private volatile String lastUpdatedAt;
 
     
-    private volatile Map<String, String> matchedRuleLabels = Map.of();
-
-    
     private volatile Map<String, String> matchedRuleDetails = Map.of();
 
     public CommonLogRuleHandler(LogRuleService logRuleService,
@@ -151,12 +148,9 @@ public class CommonLogRuleHandler {
             initialDelayString = "${app.dictionary.refresh-initial-delay-ms:0}")
     public synchronized void refreshDictionaries() {
         try {
-            Map<String, String> labels = configDictionaryRepository.findByType(DICT_MATCHED_RULE);
             Map<String, String> details = configDictionaryRepository.findByType(DICT_MATCHED_RULE_DETAIL);
-            matchedRuleLabels = labels;
             matchedRuleDetails = details;
-            log.info("Refreshed dictionaries: matchedRule={}, matchedRuleDetail={}",
-                    labels.size(), details.size());
+            log.info("Refreshed dictionaries: matchedRuleDetail={}", details.size());
         } catch (Exception e) {
             log.warn("Failed to refresh dictionaries: {}", e.getMessage());
         }
@@ -212,8 +206,17 @@ public class CommonLogRuleHandler {
 
     
     private String describe(String rule) {
-        String label = rule == null ? null : matchedRuleLabels.get(rule);
-        return label != null ? label : rule;
+        if (rule == null) {
+            return null;
+        }
+        try {
+            Map<String, String> labels = configDictionaryRepository.findByType(DICT_MATCHED_RULE);
+            String label = labels.get(rule);
+            return label != null ? label : rule;
+        } catch (Exception e) {
+            log.warn("Failed to load matchedRule dictionary: {}", e.getMessage());
+            return rule;
+        }
     }
 
     
