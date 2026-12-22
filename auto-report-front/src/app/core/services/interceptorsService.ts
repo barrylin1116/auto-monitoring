@@ -5,7 +5,8 @@ import { notifyError } from 'app/common/utils/notify';
 import store, { history } from 'app/store';
 import { clearAuth } from 'app/store/auth/actions';
 
-const LOGIN_URL = '/api/auth/login';
+/** 登入流程（帳密、OTP）自己處理 401，不視為登入逾時 */
+const AUTH_URL_PREFIX = '/api/auth/';
 const API_TOKEN = process.env.REACT_APP_API_TOKEN;
 
 apiClient.interceptors.request.use((config) => {
@@ -25,7 +26,7 @@ apiClient.interceptors.response.use(
   (error) => {
     const status = error?.response?.status;
     const url: string = error?.config?.url || '';
-    if (status === 401 && !url.includes(LOGIN_URL)) {
+    if (status === 401 && !url.includes(AUTH_URL_PREFIX)) {
       store.dispatch(clearAuth());
       notifyError('登入逾時，請重新登入');
       history.push(Path.LOGIN);
