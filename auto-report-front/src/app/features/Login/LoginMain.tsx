@@ -1,14 +1,15 @@
 import { ConfigProvider, Form } from 'antd';
 import { notifyError } from 'app/common/utils/notify';
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { useHistory } from 'react-router-dom';
 import { loginSuccess } from 'app/store/auth/actions';
 import { fetchConfigRequest } from 'app/store/config/actions';
 import LoginForm from './LoginForm';
+import OtpForm from './OtpForm';
 import { useLoginCaptcha } from './useLoginCaptcha';
 import { Path } from 'app/core/router/paths';
-import { login } from 'app/core/services/loginService';
+import { login, MfaChallenge } from 'app/core/services/loginService';
 import LoadingSpinner from 'app/common/components/Spinner/LoadingSpinner';
 
 import homeImg from 'assets/img/pic/Home.jpg';
@@ -76,6 +77,34 @@ const LoginMain: React.FC = () => {
 
   const { captchaImg, captchaId, captchaLoading, fetchCaptcha } = useLoginCaptcha();
 
+  /** 有值代表帳密已通過，進入第二步 OTP 驗證 */
+  const [challenge, setChallenge] = useState<MfaChallenge | null>(null);
+  const [pendingUsername, setPendingUsername] = useState('');
+  const [otpBusy, setOtpBusy] = useState(false);
+
+  const completeLogin = useCallback(
+    (username: string, token: string) => {
+      dispatch(loginSuccess(username, token));
+      dispatch(fetchConfigRequest());
+      history.push(Path.EXCEPTION_EVENT);
+    },
+    [dispatch, history]
+  );
+
+  /** 回到帳密步驟（使用者按返回，或 MFA 流程失效） */
+  const restartLogin = useCallback(
+    (message?: string) => {
+      setChallenge(null);
+      setPendingUsername('');
+      setErrors({});
+      fetchCaptcha();
+      if (message) {
+        notifyError(message);
+      }
+    },
+    [fetchCaptcha]
+  );
+
   const handleFinish = async (values: LoginFormValues) => {
     const { isValid, errors: formErrors } = await validateForm(values);
 
@@ -89,19 +118,24 @@ const LoginMain: React.FC = () => {
     try {
       const result = await login(memberId, passPhrase, captchaId, captchaCode);
 
-      if (result.success) {
-        dispatch(loginSuccess(memberId, result.token || ''));
-        dispatch(fetchConfigRequest());
-        history.push(Path.EXCEPTION_EVENT);
+      if (result.status === 'authenticated') {
+        completeLogin(memberId, result.token);
+        return;
+      }
+      if (result.status === 'mfa') {
+        // 圖形驗證碼已使用，先清空（LoginForm 還掛載時處理），返回時才不會帶到舊值
+        form.setFieldsValue({ captchaCode: '' });
+        setPendingUsername(memberId);
+        setChallenge(result.challenge);
         return;
       }
 
-      
+      // 圖形驗證碼用過即失效，失敗後一律換一張
       fetchCaptcha();
-      if (result.errorType === 'captcha') {
-        setErrors((prev) => ({ ...prev, captchaCode: '驗證碼錯誤' }));
+      if (result.error.kind === 'captcha') {
+        setErrors((prev) => ({ ...prev, captchaCode: result.error.message }));
       } else {
-        notifyError(result.message);
+        notifyError(result.error.message);
       }
     } finally {
       setSubmitting(false);
@@ -131,7 +165,7 @@ const LoginMain: React.FC = () => {
 
   return (
     <ConfigProvider theme={globalTheme}>
-      <LoadingSpinner visible={submitting} />
+      <LoadingSpinner visible={submitting || otpBusy} />
       <div className="login-page">
         {}
         <header className="login-page-header">
@@ -155,20 +189,32 @@ const LoginMain: React.FC = () => {
             <div className="login-page-form-col">
               <div className="login-form-wrapper nc-bg-tertiary">
                 <div className="login-page-form-title-block">
-                  <h4 className="login-page-form-title nc-text-green-300">使用者登入</h4>
+                  <h4 className="login-page-form-title nc-text-green-300">
+                    {challenge ? '雙因子驗證' : '使用者登入'}
+                  </h4>
                   <img src={userIcon} alt="user-icon" className="login-page-form-icon" />
                 </div>
                 <div className="login-page-form-scroll">
-                  <LoginForm
-                    form={form}
-                    errors={errors}
-                    captchaImg={captchaImg}
-                    captchaLoading={captchaLoading}
-                    submitting={submitting}
-                    onRefreshCaptcha={fetchCaptcha}
-                    onFinish={handleFinish}
-                    onValuesChange={handleValuesChange}
-                  />
+                  {challenge ? (
+                    <OtpForm
+                      challenge={challenge}
+                      username={pendingUsername}
+                      onVerified={completeLogin}
+                      onRestart={restartLogin}
+                      onSubmittingChange={setOtpBusy}
+                    />
+                  ) : (
+                    <LoginForm
+                      form={form}
+                      errors={errors}
+                      captchaImg={captchaImg}
+                      captchaLoading={captchaLoading}
+                      submitting={submitting}
+                      onRefreshCaptcha={fetchCaptcha}
+                      onFinish={handleFinish}
+                      onValuesChange={handleValuesChange}
+                    />
+                  )}
                 </div>
               </div>
             </div>

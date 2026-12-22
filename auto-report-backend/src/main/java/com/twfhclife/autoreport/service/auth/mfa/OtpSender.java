@@ -1,0 +1,21 @@
+package com.twfhclife.autoreport.service.auth.mfa;
+
+import com.twfhclife.autoreport.entity.primary.User;
+
+/**
+ * OTP 發送管道（Strategy Pattern）。新增管道只要多一個 {@code @Component} 實作，
+ * 並把 {@link #channel()} 加進 {@code app.auth.mfa.channels}。
+ */
+public interface OtpSender {
+
+    /** 管道代碼，對應 {@code app.auth.mfa.channels} 的值，例如 sms、mail。 */
+    String channel();
+
+    /** 此帳號能否使用本管道（例如有沒有手機／Email）。 */
+    boolean supports(User user);
+
+    /** 顯示給使用者看的遮罩後收件位址。 */
+    String maskedTarget(User user);
+
+    void send(User user, String otp, long ttlSeconds);
+}

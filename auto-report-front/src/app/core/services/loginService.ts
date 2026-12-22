@@ -1,18 +1,37 @@
 import apiClient from './apiClient';
+import { LoginError, toLoginError } from './loginErrors';
 
-export type LoginErrorType = 'captcha' | 'credentials' | 'other';
+export type { LoginError, LoginErrorKind } from './loginErrors';
 
-export interface LoginResult {
-  success: boolean;
-  message: string;
-  token?: string;
-  errorType?: LoginErrorType;
+export type OtpChannel = 'sms' | 'mail';
+
+export interface MfaChallenge {
+  mfaToken: string;
+  channel: OtpChannel;
+  /** 遮罩後的手機／Email */
+  maskedTarget: string;
+  /** 驗證碼有效秒數 */
+  otpExpiresIn: number;
+  /** 幾秒後可重新發送 */
+  resendAfter: number;
 }
 
+/** 登入（或 OTP 驗證）的結果 */
+export type LoginResult =
+  | { status: 'authenticated'; token: string; username: string }
+  | { status: 'mfa'; challenge: MfaChallenge }
+  | { status: 'error'; error: LoginError };
+
+export type ResendResult =
+  | { status: 'sent'; challenge: MfaChallenge }
+  | { status: 'error'; error: LoginError };
+
 interface LoginApiResponse {
-  token: string;
-  username: string;
-  expiresIn: number;
+  mfaRequired: boolean;
+  token?: string;
+  username?: string;
+  expiresIn?: number;
+  mfa?: MfaChallenge;
 }
 
 interface CaptchaApiResponse {
@@ -25,6 +44,21 @@ export interface CaptchaResult {
   image: string;
 }
 
+export const OTP_CHANNEL_LABEL: Record<OtpChannel, string> = {
+  sms: '簡訊',
+  mail: 'Email'
+};
+
+const toLoginResult = (data: LoginApiResponse, fallbackUsername: string): LoginResult => {
+  if (data.mfaRequired && data.mfa) {
+    return { status: 'mfa', challenge: data.mfa };
+  }
+  return {
+    status: 'authenticated',
+    token: data.token || '',
+    username: data.username || fallbackUsername
+  };
+};
 
 export const fetchCaptcha = async (): Promise<CaptchaResult> => {
   const { data } = await apiClient.get<CaptchaApiResponse>('/api/auth/captcha');
@@ -35,7 +69,7 @@ export const fetchCaptcha = async (): Promise<CaptchaResult> => {
   };
 };
 
-
+/** 第一步：帳號密碼＋圖形驗證碼 */
 export const login = async (
   memberId: string,
   passPhrase: string,
@@ -49,22 +83,27 @@ export const login = async (
       captchaId,
       captchaCode
     });
-    return { success: true, message: '登入成功', token: data.token };
-  } catch (error: any) {
-    const status = error?.response?.status;
-    if (status === 400) {
-      return { success: false, message: '驗證碼錯誤', errorType: 'captcha' };
-    }
-    if (status === 401) {
-      return { success: false, message: '帳號或密碼錯誤', errorType: 'credentials' };
-    }
-    if (status === 403) {
-      return {
-        success: false,
-        message: error?.response?.data?.message || '帳號已鎖定',
-        errorType: 'other'
-      };
-    }
-    return { success: false, message: '登入失敗，請稍後再試', errorType: 'other' };
+    return toLoginResult(data, memberId);
+  } catch (error) {
+    return { status: 'error', error: toLoginError(error) };
+  }
+};
+
+/** 第二步：驗證 OTP */
+export const verifyOtp = async (mfaToken: string, otpCode: string, username: string): Promise<LoginResult> => {
+  try {
+    const { data } = await apiClient.post<LoginApiResponse>('/api/auth/otp/verify', { mfaToken, otpCode });
+    return toLoginResult(data, username);
+  } catch (error) {
+    return { status: 'error', error: toLoginError(error) };
+  }
+};
+
+export const resendOtp = async (mfaToken: string): Promise<ResendResult> => {
+  try {
+    const { data } = await apiClient.post<MfaChallenge>('/api/auth/otp/resend', { mfaToken });
+    return { status: 'sent', challenge: data };
+  } catch (error) {
+    return { status: 'error', error: toLoginError(error) };
   }
 };
