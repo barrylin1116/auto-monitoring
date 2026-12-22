@@ -30,8 +30,9 @@ public class TimeCheckerService {
     static final String HOLIDAY_INDEX = "holiday_setting";
 
     
-    static final int NON_WORK_START_HOUR = 22;
-    static final int NON_WORK_END_HOUR = 6;
+    // 臨時：為了方便測試改為 16:00～17:00，正式為 22:00～06:00
+    static final int NON_WORK_START_HOUR = 16;
+    static final int NON_WORK_END_HOUR = 17;
 
     
     static final int MAX_CACHE_DATES = 370;
