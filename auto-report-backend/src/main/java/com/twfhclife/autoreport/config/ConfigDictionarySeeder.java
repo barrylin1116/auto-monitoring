@@ -7,8 +7,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -20,7 +23,16 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class ConfigDictionarySeeder implements ApplicationRunner {
 
+    /** 只在 uat 環境加入異常通知 Mail 收件者的測試信箱 */
+    private static final String UAT_TEST_MAIL = "jansd9450123@gmail.com";
+
+    private static final String MISF_MAIL_TO =
+            "barry.lin.hcltech@gmail.com,204437@twfhclife.com.tw,202701@twfhclife.com.tw";
+    private static final String ESERVICE_JD_MAIL_TO =
+            "203261@twfhclife.com.tw,832244@twfhclife.com.tw,barry.lin.hcltech@gmail.com";
+
     private final ConfigDictionaryRepository repository;
+    private final Environment environment;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -53,7 +65,21 @@ public class ConfigDictionarySeeder implements ApplicationRunner {
         return type + ":" + code;
     }
 
-    private static List<ConfigDictionary> defaults() {
+    private List<ConfigDictionary> defaults() {
+        boolean uat = environment.acceptsProfiles(Profiles.of("uat"));
+        List<ConfigDictionary> items = new ArrayList<>(baseDefaults());
+        // 異常通知收件者依系統別設定（ExceptionNotifyService 先讀 mailSender_{系統別}，未設定時用共用的 mailSender）
+        items.add(item("exceptionNotifyMsg", "mailSender_MISF", withUatTestMail(MISF_MAIL_TO, uat), 7));
+        items.add(item("exceptionNotifyMsg", "mailSender_ESERVICE_JD",
+                withUatTestMail(ESERVICE_JD_MAIL_TO, uat), 8));
+        return items;
+    }
+
+    private static String withUatTestMail(String recipients, boolean uat) {
+        return uat ? recipients + "," + UAT_TEST_MAIL : recipients;
+    }
+
+    private static List<ConfigDictionary> baseDefaults() {
         return List.of(
                 item("system_type", "MISF", "行動投保", 1),
                 item("system_type", "ESERVICE_JD", "經代系統", 2),

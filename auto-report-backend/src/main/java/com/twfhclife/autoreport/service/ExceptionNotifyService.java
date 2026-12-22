@@ -42,8 +42,8 @@ public class ExceptionNotifyService {
         String mailTemplate = dictionary.get("mailTemplate");
         String smsTemplate = dictionary.get("smsTemplate");
         String mailFrom = resolveMailFrom(dictionary);
-        List<String> mailTo = resolveRecipients(dictionary, "mailSender");
-        List<String> smsTo = resolveRecipients(dictionary, "smsSender");
+        List<String> mailTo = resolveRecipients(dictionary, "mailSender", event.getSystemType());
+        List<String> smsTo = resolveRecipients(dictionary, "smsSender", event.getSystemType());
 
         try {
             if (subject == null || subject.isBlank()) {
@@ -99,6 +99,23 @@ public class ExceptionNotifyService {
             }
         }
         return text(code, htmlEscape);
+    }
+
+    /**
+     * 依系統別取得收件者：先讀 {baseCode}_{系統別}（例如 mailSender_MISF、smsSender_ESERVICE_JD），
+     * 未設定時改用共用的 {baseCode}。
+     */
+    private static List<String> resolveRecipients(Map<String, String> dictionary, String baseCode,
+                                                  String systemType) {
+        if (systemType != null && !systemType.isBlank()) {
+            String code = baseCode + "_" + systemType.trim().toUpperCase();
+            List<String> recipients = resolveRecipients(dictionary, code);
+            if (!recipients.isEmpty()) {
+                return recipients;
+            }
+            log.info("未設定 {}，改用共用的 {}", code, baseCode);
+        }
+        return resolveRecipients(dictionary, baseCode);
     }
 
     private static List<String> resolveRecipients(Map<String, String> dictionary, String code) {
