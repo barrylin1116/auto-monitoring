@@ -96,10 +96,10 @@ public class ExceptionEventRepository {
                                   String status, String account, int from, int size) {
         ObjectNode root = mapper.createObjectNode();
         ArrayNode filters = root.putObject("query").putObject("bool").putArray("filter");
-        addTerm(filters, "systemType", systemType);
-        addTerm(filters, "eventType", eventType);
-        addTerm(filters, "riskLevel", riskLevel);
-        addTerm(filters, "status", status);
+        addTerm(filters, "systemType.keyword", systemType);
+        addTerm(filters, "eventType.keyword", eventType);
+        addTerm(filters, "riskLevel.keyword", riskLevel);
+        addTerm(filters, "status.keyword", status);
         addWildcard(filters, "account", account);
         ObjectNode sortField = root.putArray("sort").addObject().putObject("occurredAt");
         sortField.put("order", "desc");
