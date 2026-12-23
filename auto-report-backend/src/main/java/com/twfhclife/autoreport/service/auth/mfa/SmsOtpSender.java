@@ -42,8 +42,7 @@ public class SmsOtpSender implements OtpSender {
     }
 
     @Override
-    public void send(User user, String otp, long ttlSeconds) {
-        String content = OtpTemplates.render(authProperties.getMfa().getSmsTemplate(), otp, ttlSeconds);
-        smsMailService.sendSms(List.of(user.getMobile().trim()), content);
+    public void send(User user, OtpMessage message) {
+        smsMailService.sendSms(List.of(user.getMobile().trim()), message.smsContent());
     }
 }

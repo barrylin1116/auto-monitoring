@@ -1,38 +1,40 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Button, Form, Input, InputRef, Typography } from 'antd';
 import { SafetyOutlined } from '@ant-design/icons';
-import {
-  LoginError,
-  MfaChallenge,
-  OTP_CHANNEL_LABEL,
-  resendOtp,
-  verifyOtp
-} from 'app/core/services/loginService';
+import { LoginError, MfaChallenge, OTP_CHANNEL_LABEL, ResendResult } from 'app/core/services/loginService';
 import { notifyError, notifySuccess } from 'app/common/utils/notify';
 import { formatSeconds, useCountdown } from '../useCountdown';
 
 interface OtpFormProps {
   /** 第一步取得的挑戰資訊 */
   challenge: MfaChallenge;
-  username: string;
-  /** 驗證通過 */
-  onVerified: (username: string, token: string) => void;
-  /** MFA 流程失效（逾時、次數用完），需回到帳密步驟；message 為空代表使用者自己按返回 */
+  /**
+   * 送出驗證碼（登入、忘記密碼各自呼叫自己的 API）。成功時由呼叫端處理下一步並回傳 null；失敗回傳錯誤。
+   */
+  onVerify: (mfaToken: string, otpCode: string) => Promise<LoginError | null>;
+  onResend: (mfaToken: string) => Promise<ResendResult>;
+  /** MFA 流程失效（逾時、次數用完），需回到第一步；message 為空代表使用者自己按返回 */
   onRestart: (message?: string) => void;
   onSubmittingChange?: (submitting: boolean) => void;
+  /** 送出按鈕文字，預設「驗證並登入」 */
+  submitLabel?: string;
+  /** 返回按鈕文字，預設「返回重新登入」 */
+  restartLabel?: string;
 }
 
 const OTP_PATTERN = /^\d+$/;
 
 /**
- * 第二步：輸入 OTP。驗證／重新發送都在這裡呼叫 service，LoginMain 只需處理結果。
+ * 輸入 OTP。登入與忘記密碼共用：API 由呼叫端傳入，這裡只處理輸入、倒數與錯誤顯示。
  */
 const OtpForm: React.FC<OtpFormProps> = ({
   challenge: initialChallenge,
-  username,
-  onVerified,
+  onVerify,
+  onResend,
   onRestart,
-  onSubmittingChange
+  onSubmittingChange,
+  submitLabel = '驗證並登入',
+  restartLabel = '返回重新登入'
 }) => {
   const [challenge, setChallenge] = useState(initialChallenge);
   const [otp, setOtp] = useState('');
@@ -79,14 +81,10 @@ const OtpForm: React.FC<OtpFormProps> = ({
     }
     setSubmitting(true);
     try {
-      const result = await verifyOtp(challenge.mfaToken, code, username);
-      if (result.status === 'authenticated') {
-        onVerified(username, result.token);
-        return;
-      }
-      if (result.status === 'error') {
+      const err = await onVerify(challenge.mfaToken, code);
+      if (err) {
         setOtp('');
-        handleError(result.error);
+        handleError(err);
       }
     } finally {
       setSubmitting(false);
@@ -96,7 +94,7 @@ const OtpForm: React.FC<OtpFormProps> = ({
   const handleResend = async () => {
     setResending(true);
     try {
-      const result = await resendOtp(challenge.mfaToken);
+      const result = await onResend(challenge.mfaToken);
       if (result.status === 'sent') {
         setChallenge(result.challenge);
         setSentAt(Date.now());
@@ -141,7 +139,7 @@ const OtpForm: React.FC<OtpFormProps> = ({
       </Form.Item>
 
       <Button type="primary" block size="large" htmlType="submit" disabled={submitting} style={{ marginTop: 12 }}>
-        驗證並登入
+        {submitLabel}
       </Button>
 
       <div style={{ display: 'flex', gap: 12, marginTop: 12 }}>
@@ -149,7 +147,7 @@ const OtpForm: React.FC<OtpFormProps> = ({
           {resendLeft > 0 ? `重新發送（${resendLeft} 秒）` : '重新發送驗證碼'}
         </Button>
         <Button block onClick={() => onRestart()} disabled={submitting}>
-          返回重新登入
+          {restartLabel}
         </Button>
       </div>
     </Form>

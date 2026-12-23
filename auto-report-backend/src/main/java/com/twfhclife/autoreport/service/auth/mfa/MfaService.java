@@ -18,12 +18,16 @@ import java.util.HexFormat;
 import java.util.UUID;
 
 /**
- * MFA（OTP）流程：帳密通過後發送驗證碼 → 使用者輸入驗證碼 → 通過後才發 JWT。
+ * MFA（OTP）流程：建立挑戰並發送驗證碼 → 使用者輸入驗證碼 → 驗證通過後回傳帳號，由呼叫端決定下一步
+ * （登入發 JWT、忘記密碼發重設憑證）。所有方法都要指定 {@link MfaPurpose}，不同用途的挑戰互不相通。
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class MfaService {
+
+    /** token 碰撞時的重試次數（UUID v4 實務上不會碰撞，只是保險）。 */
+    private static final int CREATE_RETRIES = 3;
 
     private final AuthProperties authProperties;
     private final OtpSenderResolver senderResolver;
@@ -35,101 +39,163 @@ public class MfaService {
         return authProperties.getMfa().isEnabled();
     }
 
-    /** 帳密驗證通過後建立挑戰並發送驗證碼。 */
-    public MfaChallenge start(User user) {
-        return issue(UUID.randomUUID().toString(), user, 0);
+    /** 建立挑戰並發送驗證碼。同帳號同用途舊的挑戰會被作廢。 */
+    public MfaChallenge start(MfaPurpose purpose, User user) {
+        AuthProperties.Mfa mfa = authProperties.getMfa();
+        OtpSender sender = senderResolver.resolve(user);
+        String otp = randomOtp(mfa.getOtpLength());
+
+        String mfaToken = null;
+        for (int i = 0; i < CREATE_RETRIES && mfaToken == null; i++) {
+            String candidate = UUID.randomUUID().toString();
+            MfaChallengeStore.Stored stored = new MfaChallengeStore.Stored(user.getUserId(), sender.channel(),
+                    hash(candidate, otp), System.currentTimeMillis(), 0, 0);
+            if (challengeStore.create(purpose, candidate, stored, otpTtl())) {
+                mfaToken = candidate;
+            } else {
+                log.warn("{} mfaToken 碰撞，重新產生. 帳號: {}", purpose.logTag(), user.getUserId());
+            }
+        }
+        if (mfaToken == null) {
+            throw new IllegalStateException("無法建立 MFA 挑戰");
+        }
+
+        // 先存再送：發送失敗時作廢挑戰，避免留下使用者收不到驗證碼的挑戰
+        if (!send(purpose, sender, user, otp)) {
+            challengeStore.delete(purpose, mfaToken);
+            throw sendFailed();
+        }
+        log.info("{} 帳號 {} 已建立挑戰並透過 {} 發送驗證碼. mfaToken: {}",
+                purpose.logTag(), user.getUserId(), sender.channel(), mask(mfaToken));
+        return toChallenge(mfaToken, sender, user);
     }
 
-    /** 重新發送驗證碼（沿用同一個 mfaToken）。 */
-    public MfaChallenge resend(String mfaToken) {
+    /** 重新發送驗證碼（沿用同一個 mfaToken，間隔與次數檢查在 Redis 端原子完成）。 */
+    public MfaChallenge resend(MfaPurpose purpose, String mfaToken) {
         AuthProperties.Mfa mfa = authProperties.getMfa();
-        MfaChallengeStore.Stored stored = require(mfaToken);
-
-        long elapsed = (System.currentTimeMillis() - stored.sentAt()) / 1000;
-        if (elapsed < mfa.getResendIntervalSeconds()) {
-            throw new LoginBizException(HttpStatus.TOO_MANY_REQUESTS, "MFA_RESEND_TOO_FREQUENT",
-                    "請於 " + (mfa.getResendIntervalSeconds() - elapsed) + " 秒後再重新發送");
-        }
-        if (stored.resends() >= mfa.getMaxResends()) {
-            challengeStore.delete(mfaToken);
-            throw new LoginBizException(HttpStatus.FORBIDDEN, "MFA_RESEND_EXCEEDED",
-                    "重新發送次數已達上限，請重新登入");
-        }
+        MfaChallengeStore.Stored stored = challengeStore.find(purpose, mfaToken)
+                .orElseThrow(() -> expired(purpose));
 
         User user = userRepository.getUserByAccount(stored.username());
         if (user == null) {
-            challengeStore.delete(mfaToken);
-            throw expired();
+            challengeStore.delete(purpose, mfaToken);
+            throw expired(purpose);
         }
-        return issue(mfaToken, user, stored.resends() + 1);
+        OtpSender sender = senderResolver.resolve(user);
+        String otp = randomOtp(mfa.getOtpLength());
+
+        MfaChallengeStore.Reissue reissue = challengeStore.reissue(purpose, mfaToken, hash(mfaToken, otp),
+                System.currentTimeMillis(), Duration.ofSeconds(mfa.getResendIntervalSeconds()),
+                mfa.getMaxResends(), otpTtl());
+        if (reissue.resends() == -2) {
+            long waitSeconds = Math.max(1, (reissue.waitMillis() + 999) / 1000);
+            throw new LoginBizException(HttpStatus.TOO_MANY_REQUESTS, "MFA_RESEND_TOO_FREQUENT",
+                    "請於 " + waitSeconds + " 秒後再重新發送");
+        }
+        if (reissue.resends() == -3) {
+            log.info("{} 帳號 {} 重新發送次數已達上限，挑戰作廢. mfaToken: {}",
+                    purpose.logTag(), stored.username(), mask(mfaToken));
+            throw new LoginBizException(HttpStatus.FORBIDDEN, "MFA_RESEND_EXCEEDED",
+                    "重新發送次數已達上限，" + purpose.restartHint());
+        }
+        if (reissue.resends() < 0) {
+            throw expired(purpose);
+        }
+
+        // 新驗證碼已生效；發送失敗時使用者可在間隔後再重送
+        if (!send(purpose, sender, user, otp)) {
+            throw sendFailed();
+        }
+        log.info("{} 帳號 {} 第 {} 次重新發送驗證碼（{}）. mfaToken: {}",
+                purpose.logTag(), user.getUserId(), reissue.resends(), sender.channel(), mask(mfaToken));
+        return toChallenge(mfaToken, sender, user);
     }
 
     /**
-     * 驗證 OTP，成功回傳帳號。
+     * 驗證 OTP，成功回傳帳號（取自 Redis，不採信前端）。驗證碼只能成功使用一次。
      */
-    public String verify(String mfaToken, String otpCode) {
+    public String verify(MfaPurpose purpose, String mfaToken, String otpCode) {
         AuthProperties.Mfa mfa = authProperties.getMfa();
-        MfaChallengeStore.Stored stored = require(mfaToken);
-
-        long attempts = challengeStore.incrementAttempts(mfaToken);
-        if (attempts > mfa.getMaxAttempts()) {
-            challengeStore.delete(mfaToken);
-            throw new LoginBizException(HttpStatus.FORBIDDEN, "MFA_ATTEMPTS_EXCEEDED",
-                    "驗證碼錯誤次數過多，請重新登入");
+        MfaChallengeStore.Attempt attempt = challengeStore.attempt(purpose, mfaToken, mfa.getMaxAttempts());
+        if (attempt.exceeded()) {
+            log.info("{} 驗證碼錯誤次數過多，挑戰作廢. mfaToken: {}", purpose.logTag(), mask(mfaToken));
+            throw attemptsExceeded(purpose);
+        }
+        if (attempt.missing()) {
+            log.info("{} 挑戰不存在、已逾時或已被較新的挑戰取代. mfaToken: {}", purpose.logTag(), mask(mfaToken));
+            throw expired(purpose);
         }
 
         String input = otpCode == null ? "" : otpCode.trim();
         boolean matched = MessageDigest.isEqual(
                 hash(mfaToken, input).getBytes(StandardCharsets.UTF_8),
-                stored.otpHash().getBytes(StandardCharsets.UTF_8));
+                attempt.otpHash().getBytes(StandardCharsets.UTF_8));
         if (!matched) {
-            long remaining = mfa.getMaxAttempts() - attempts;
+            long remaining = mfa.getMaxAttempts() - attempt.attempts();
+            log.info("{} 帳號 {} OTP 驗證失敗，第 {} 次. mfaToken: {}",
+                    purpose.logTag(), attempt.username(), attempt.attempts(), mask(mfaToken));
             if (remaining <= 0) {
-                challengeStore.delete(mfaToken);
-                throw new LoginBizException(HttpStatus.FORBIDDEN, "MFA_ATTEMPTS_EXCEEDED",
-                        "驗證碼錯誤次數過多，請重新登入");
+                challengeStore.delete(purpose, mfaToken);
+                throw attemptsExceeded(purpose);
             }
-            log.info("[MFA] 帳號 {} OTP 驗證失敗，第 {} 次", stored.username(), attempts);
             throw new LoginBizException(HttpStatus.UNAUTHORIZED, "MFA_OTP_INVALID",
                     "驗證碼錯誤，還可再試 " + remaining + " 次");
         }
 
-        challengeStore.delete(mfaToken);
-        log.info("[MFA] 帳號 {} OTP 驗證通過", stored.username());
-        return stored.username();
+        // 以刪除結果確認由本請求消耗：同時送出的兩個正確請求只有一個成功
+        if (!challengeStore.consume(purpose, mfaToken, attempt.otpHash())) {
+            log.info("{} 帳號 {} 驗證碼已被其他請求使用. mfaToken: {}",
+                    purpose.logTag(), attempt.username(), mask(mfaToken));
+            throw expired(purpose);
+        }
+        log.info("{} 帳號 {} OTP 驗證通過. mfaToken: {}", purpose.logTag(), attempt.username(), mask(mfaToken));
+        return attempt.username();
     }
 
-    private MfaChallenge issue(String mfaToken, User user, int resends) {
+    private boolean send(MfaPurpose purpose, OtpSender sender, User user, String otp) {
         AuthProperties.Mfa mfa = authProperties.getMfa();
-        OtpSender sender = senderResolver.resolve(user);
-        String otp = randomOtp(mfa.getOtpLength());
-
         try {
-            sender.send(user, otp, mfa.getOtpTtlSeconds());
+            sender.send(user, purpose.message(mfa, otp, mfa.getOtpTtlSeconds()));
         } catch (Exception e) {
-            log.error("[MFA] 帳號 {} 透過 {} 發送驗證碼失敗：{}", user.getUserId(), sender.channel(), e.getMessage(), e);
-            throw new LoginBizException(HttpStatus.SERVICE_UNAVAILABLE, "MFA_SEND_FAILED", "驗證碼發送失敗，請稍後再試");
+            log.error("{} 帳號 {} 透過 {} 發送驗證碼失敗：{}",
+                    purpose.logTag(), user.getUserId(), sender.channel(), e.getMessage(), e);
+            return false;
         }
         if (mfa.isLogOtp()) {
-            log.info("[MFA][僅限開發環境] 帳號 {} 的驗證碼：{}", user.getUserId(), otp);
+            log.info("{}[僅限開發環境] 帳號 {} 的驗證碼：{}", purpose.logTag(), user.getUserId(), otp);
         }
+        return true;
+    }
 
-        challengeStore.save(mfaToken,
-                new MfaChallengeStore.Stored(user.getUserId(), sender.channel(), hash(mfaToken, otp),
-                        System.currentTimeMillis(), 0, resends),
-                Duration.ofSeconds(mfa.getOtpTtlSeconds()));
-        log.info("[MFA] 帳號 {} 已透過 {} 發送驗證碼", user.getUserId(), sender.channel());
-
+    private MfaChallenge toChallenge(String mfaToken, OtpSender sender, User user) {
+        AuthProperties.Mfa mfa = authProperties.getMfa();
         return new MfaChallenge(mfaToken, sender.channel(), sender.maskedTarget(user),
                 mfa.getOtpTtlSeconds(), mfa.getResendIntervalSeconds());
     }
 
-    private MfaChallengeStore.Stored require(String mfaToken) {
-        return challengeStore.find(mfaToken).orElseThrow(this::expired);
+    private Duration otpTtl() {
+        return Duration.ofSeconds(authProperties.getMfa().getOtpTtlSeconds());
     }
 
-    private LoginBizException expired() {
-        return new LoginBizException(HttpStatus.FORBIDDEN, "MFA_EXPIRED", "驗證碼已失效，請重新登入");
+    private static LoginBizException expired(MfaPurpose purpose) {
+        return new LoginBizException(HttpStatus.FORBIDDEN, "MFA_EXPIRED", "驗證碼已失效，" + purpose.restartHint());
+    }
+
+    private static LoginBizException attemptsExceeded(MfaPurpose purpose) {
+        return new LoginBizException(HttpStatus.FORBIDDEN, "MFA_ATTEMPTS_EXCEEDED",
+                "驗證碼錯誤次數過多，" + purpose.restartHint());
+    }
+
+    private static LoginBizException sendFailed() {
+        return new LoginBizException(HttpStatus.SERVICE_UNAVAILABLE, "MFA_SEND_FAILED", "驗證碼發送失敗，請稍後再試");
+    }
+
+    /** log 只留 token 前 8 碼，足以對照同一筆挑戰。 */
+    static String mask(String token) {
+        if (token == null || token.length() <= 8) {
+            return "***";
+        }
+        return token.substring(0, 8) + "***";
     }
 
     private String randomOtp(int length) {

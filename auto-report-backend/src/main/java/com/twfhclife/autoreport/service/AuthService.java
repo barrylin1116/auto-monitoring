@@ -7,6 +7,7 @@ import com.twfhclife.autoreport.service.auth.login.LoginAttemptRecorder;
 import com.twfhclife.autoreport.service.auth.login.LoginContext;
 import com.twfhclife.autoreport.service.auth.login.LoginPolicy;
 import com.twfhclife.autoreport.service.auth.mfa.MfaChallenge;
+import com.twfhclife.autoreport.service.auth.mfa.MfaPurpose;
 import com.twfhclife.autoreport.service.auth.mfa.MfaService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -51,19 +52,19 @@ public class AuthService {
         attemptRecorder.onSuccess(user);
 
         if (mfaService.isEnabled()) {
-            return LoginResult.mfaRequired(mfaService.start(user));
+            return LoginResult.mfaRequired(mfaService.start(MfaPurpose.LOGIN, user));
         }
         return issueToken(username);
     }
 
     /** 第二步：驗證 OTP，通過後發 JWT。 */
     public LoginResult verifyOtp(String mfaToken, String otpCode) {
-        String username = mfaService.verify(mfaToken, otpCode);
+        String username = mfaService.verify(MfaPurpose.LOGIN, mfaToken, otpCode);
         return issueToken(username);
     }
 
     public MfaChallenge resendOtp(String mfaToken) {
-        return mfaService.resend(mfaToken);
+        return mfaService.resend(MfaPurpose.LOGIN, mfaToken);
     }
 
     private LoginResult issueToken(String username) {

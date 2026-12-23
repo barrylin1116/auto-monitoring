@@ -17,5 +17,6 @@ public interface OtpSender {
     /** 顯示給使用者看的遮罩後收件位址。 */
     String maskedTarget(User user);
 
-    void send(User user, String otp, long ttlSeconds);
+    /** 發送已套好驗證碼的內容（內容依 {@link MfaPurpose} 決定）。 */
+    void send(User user, OtpMessage message);
 }

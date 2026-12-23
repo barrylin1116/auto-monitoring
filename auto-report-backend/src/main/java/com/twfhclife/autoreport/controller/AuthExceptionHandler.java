@@ -12,11 +12,11 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 登入相關 API 的錯誤回應，只套用在 {@link AuthController}。
+ * 登入相關 API 的錯誤回應，只套用在 {@link AuthController}、{@link ForgotPasswordController}。
  * 格式沿用 JwtAuthFilter（status / error / message），另加 code 供前端判斷錯誤類型。
  */
 @Slf4j
-@RestControllerAdvice(assignableTypes = AuthController.class)
+@RestControllerAdvice(assignableTypes = {AuthController.class, ForgotPasswordController.class})
 public class AuthExceptionHandler {
 
     @ExceptionHandler(LoginBizException.class)

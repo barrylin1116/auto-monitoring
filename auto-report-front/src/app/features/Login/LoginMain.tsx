@@ -7,9 +7,10 @@ import { loginSuccess } from 'app/store/auth/actions';
 import { fetchConfigRequest } from 'app/store/config/actions';
 import LoginForm from './LoginForm';
 import OtpForm from './OtpForm';
+import ForgotPasswordFlow from './ForgotPassword';
 import { useLoginCaptcha } from './useLoginCaptcha';
 import { Path } from 'app/core/router/paths';
-import { login, MfaChallenge } from 'app/core/services/loginService';
+import { login, LoginError, MfaChallenge, resendOtp, verifyOtp } from 'app/core/services/loginService';
 import LoadingSpinner from 'app/common/components/Spinner/LoadingSpinner';
 
 import homeImg from 'assets/img/pic/Home.jpg';
@@ -82,6 +83,10 @@ const LoginMain: React.FC = () => {
   const [pendingUsername, setPendingUsername] = useState('');
   const [otpBusy, setOtpBusy] = useState(false);
 
+  /** 有值代表在忘記密碼流程，值為目前步驟的標題 */
+  const [forgotTitle, setForgotTitle] = useState<string | null>(null);
+  const [forgotBusy, setForgotBusy] = useState(false);
+
   const completeLogin = useCallback(
     (username: string, token: string) => {
       dispatch(loginSuccess(username, token));
@@ -104,6 +109,31 @@ const LoginMain: React.FC = () => {
     },
     [fetchCaptcha]
   );
+
+  const handleOtpVerify = useCallback(
+    async (mfaToken: string, otpCode: string): Promise<LoginError | null> => {
+      const result = await verifyOtp(mfaToken, otpCode, pendingUsername);
+      if (result.status === 'authenticated') {
+        completeLogin(pendingUsername, result.token);
+        return null;
+      }
+      return result.status === 'error' ? result.error : null;
+    },
+    [pendingUsername, completeLogin]
+  );
+
+  const openForgotPassword = () => {
+    form.setFieldsValue({ captchaCode: '' });
+    setErrors({});
+    setForgotTitle('忘記密碼');
+  };
+
+  /** 從忘記密碼回到登入：換一張圖形驗證碼 */
+  const closeForgotPassword = useCallback(() => {
+    setForgotTitle(null);
+    setForgotBusy(false);
+    fetchCaptcha();
+  }, [fetchCaptcha]);
 
   const handleFinish = async (values: LoginFormValues) => {
     const { isValid, errors: formErrors } = await validateForm(values);
@@ -165,7 +195,7 @@ const LoginMain: React.FC = () => {
 
   return (
     <ConfigProvider theme={globalTheme}>
-      <LoadingSpinner visible={submitting || otpBusy} />
+      <LoadingSpinner visible={submitting || otpBusy || forgotBusy} />
       <div className="login-page">
         {}
         <header className="login-page-header">
@@ -190,16 +220,22 @@ const LoginMain: React.FC = () => {
               <div className="login-form-wrapper nc-bg-tertiary">
                 <div className="login-page-form-title-block">
                   <h4 className="login-page-form-title nc-text-green-300">
-                    {challenge ? '雙因子驗證' : '使用者登入'}
+                    {forgotTitle ?? (challenge ? '雙因子驗證' : '使用者登入')}
                   </h4>
                   <img src={userIcon} alt="user-icon" className="login-page-form-icon" />
                 </div>
                 <div className="login-page-form-scroll">
-                  {challenge ? (
+                  {forgotTitle !== null ? (
+                    <ForgotPasswordFlow
+                      onExit={closeForgotPassword}
+                      onStepChange={setForgotTitle}
+                      onBusyChange={setForgotBusy}
+                    />
+                  ) : challenge ? (
                     <OtpForm
                       challenge={challenge}
-                      username={pendingUsername}
-                      onVerified={completeLogin}
+                      onVerify={handleOtpVerify}
+                      onResend={resendOtp}
                       onRestart={restartLogin}
                       onSubmittingChange={setOtpBusy}
                     />
@@ -213,6 +249,7 @@ const LoginMain: React.FC = () => {
                       onRefreshCaptcha={fetchCaptcha}
                       onFinish={handleFinish}
                       onValuesChange={handleValuesChange}
+                      onForgotPassword={openForgotPassword}
                     />
                   )}
                 </div>

@@ -43,10 +43,8 @@ public class MailOtpSender implements OtpSender {
     }
 
     @Override
-    public void send(User user, String otp, long ttlSeconds) {
-        AuthProperties.Mfa mfa = authProperties.getMfa();
-        String content = OtpTemplates.render(mfa.getMailTemplate(), otp, ttlSeconds);
-        smsMailService.sendMail(mfa.getMailFrom(), List.of(user.getEmail().trim()), null, null,
-                mfa.getMailSubject(), content);
+    public void send(User user, OtpMessage message) {
+        smsMailService.sendMail(authProperties.getMfa().getMailFrom(), List.of(user.getEmail().trim()), null, null,
+                message.mailSubject(), message.mailContent());
     }
 }

@@ -14,6 +14,8 @@ interface LoginFormProps {
   onRefreshCaptcha: () => void;
   onFinish?: (values: any) => void;
   onValuesChange?: (changedValues: any, allValues: any) => void;
+  /** 進入忘記密碼流程 */
+  onForgotPassword?: () => void;
 }
 
 
@@ -25,7 +27,8 @@ const LoginForm: React.FC<LoginFormProps> = ({
   submitting,
   onRefreshCaptcha,
   onFinish,
-  onValuesChange
+  onValuesChange,
+  onForgotPassword
 }) => {
   return (
     <Form
@@ -84,6 +87,14 @@ const LoginForm: React.FC<LoginFormProps> = ({
       <Button type="primary" block size="large" htmlType="submit" disabled={submitting} style={{ marginTop: 12 }}>
         登入
       </Button>
+
+      {onForgotPassword && (
+        <div style={{ textAlign: 'right', marginTop: 12 }}>
+          <Button type="link" onClick={onForgotPassword} disabled={submitting} style={{ padding: 0 }}>
+            忘記密碼？
+          </Button>
+        </div>
+      )}
     </Form>
   );
 };
