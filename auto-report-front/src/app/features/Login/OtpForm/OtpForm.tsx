@@ -55,6 +55,12 @@ const OtpForm: React.FC<OtpFormProps> = ({
     onSubmittingChange?.(submitting || resending);
   }, [submitting, resending, onSubmittingChange]);
 
+  // 驗證失敗回到第一步、或驗證成功進入下一步時，元件會在送出途中被卸載，
+  // 卸載時要通知上層結束忙碌狀態，否則上層的 loading 會一直顯示
+  const submittingChangeRef = useRef(onSubmittingChange);
+  submittingChangeRef.current = onSubmittingChange;
+  useEffect(() => () => submittingChangeRef.current?.(false), []);
+
   const handleError = (err: LoginError) => {
     switch (err.kind) {
       case 'otp':
