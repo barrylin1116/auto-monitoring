@@ -1,5 +1,7 @@
 package com.twfhclife.autocollecting.listener;
 
+import com.twfhclife.autologging.LogKeys;
+import com.twfhclife.autologging.LogContext;
 import com.twfhclife.autocollecting.config.CollectProperties.LogSource;
 import com.twfhclife.autocollecting.config.CollectProperties.PatternConfig;
 import com.twfhclife.autocollecting.kafka.TopicResolver;
@@ -48,6 +50,8 @@ public class KafkaTailerListener extends TailerListenerAdapter {
         if (line == null || line.isEmpty()) {
             return;
         }
+        // 不用 try-with-resources：它會在 catch 之前就還原 MDC，錯誤 log 反而帶不到
+        LogContext ctx = LogContext.open().put(LogKeys.SOURCE, source.getName());
         try {
             ParsedLog parsed = LogLineParser.parse(line, source);
             if (parsed == null) {
@@ -83,6 +87,7 @@ public class KafkaTailerListener extends TailerListenerAdapter {
                 }
             }
             entry.setBizName(resolvedBizName);
+            ctx.put(LogKeys.BIZ_NAME, resolvedBizName);
             if (entry.getBizName() == null) {
                 log.debug("skip line without bizName: source={}, line={}", source.getName(), line);
                 return;
@@ -96,6 +101,7 @@ public class KafkaTailerListener extends TailerListenerAdapter {
 
             if (source.getBizName() != null && !source.getBizName().isBlank()) {
                 entry.setBizName(source.getBizName());
+                ctx.put(LogKeys.BIZ_NAME, source.getBizName());
             }
 
             Map<String, String> attributes;
@@ -132,6 +138,8 @@ public class KafkaTailerListener extends TailerListenerAdapter {
 
         } catch (Exception e) {
             log.error("Failed to handle log line from [{}]: {}", source.getName(), e.getMessage());
+        } finally {
+            ctx.close();
         }
     }
 

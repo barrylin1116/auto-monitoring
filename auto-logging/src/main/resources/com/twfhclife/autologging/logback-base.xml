@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  auto-monitoring 共用 logback 設定。各模組的 logback-spring.xml 只要：
+    <configuration>
+        <include resource="com/twfhclife/autologging/logback-base.xml"/>
+        (模組專屬的 logger 等級)
+    </configuration>
+
+  可調整項目（環境變數 / -D 系統屬性 / Spring 屬性，不需改程式）：
+    APP_LOGGING_FORMAT (app.logging.format)  檔案格式：text（預設）或 json（小寫）
+    LOG_HOME                                  log 目錄，預設 ./logs
+    LOG_MAX_HISTORY                           保留天數，預設 30
+    LOG_TOTAL_SIZE_CAP                        封存總上限，預設 2GB
+    LOG_CONSOLE_THRESHOLD                     console 最低等級，預設 TRACE；設 OFF 關閉 console
+-->
+<included>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <springProperty scope="local" name="appName" source="spring.application.name" defaultValue="auto-monitoring"/>
+    <springProperty scope="local" name="appEnv" source="spring.profiles.active" defaultValue="default"/>
+    <springProperty scope="local" name="logFormat" source="app.logging.format" defaultValue="text"/>
+
+    <property name="LOG_HOME" value="${LOG_HOME:-logs}"/>
+    <property name="LOG_MAX_HISTORY" value="${LOG_MAX_HISTORY:-30}"/>
+    <property name="LOG_TOTAL_SIZE_CAP" value="${LOG_TOTAL_SIZE_CAP:-2GB}"/>
+    <property name="LOG_CONSOLE_THRESHOLD" value="${LOG_CONSOLE_THRESHOLD:-TRACE}"/>
+
+    <!-- 文字格式：時間 等級 [服務] [traceId] [執行緒] logger : 訊息 -->
+    <property name="LOG_TEXT_PATTERN"
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [${appName}] [%X{traceId:-}] [%-20.20thread] %-40.40logger{39} : %m%n${LOG_EXCEPTION_CONVERSION_WORD:-%wEx}"/>
+
+    <!-- console 一律用文字格式（給人看）；檔案依 logFormat 選擇 text 或 json -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
+            <level>${LOG_CONSOLE_THRESHOLD}</level>
+        </filter>
+        <encoder>
+            <pattern>${LOG_TEXT_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <include resource="com/twfhclife/autologging/logback-file-${logFormat}.xml"/>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="FILE"/>
+    </root>
+</included>

@@ -1,46 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- 共用設定（格式、檔案、可調參數）見 auto-logging 的 com/twfhclife/autologging/logback-base.xml -->
 <configuration>
-    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
-
-    <springProperty scope="context" name="appName" source="spring.application.name" defaultValue="auto-data-stream"/>
-    <property name="LOG_HOME" value="${LOG_HOME:-logs}"/>
-    <property name="LOG_PATTERN"
-              value="%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%thread] %-40.40logger{39} : %m%n${LOG_EXCEPTION_CONVERSION_WORD:-%wEx}"/>
-
-    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
-        <encoder>
-            <pattern>${CONSOLE_LOG_PATTERN}</pattern>
-            <charset>UTF-8</charset>
-        </encoder>
-    </appender>
-
-    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
-        <file>${LOG_HOME}/${appName}.log</file>
-        <encoder>
-            <pattern>${LOG_PATTERN}</pattern>
-            <charset>UTF-8</charset>
-        </encoder>
-        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-            <fileNamePattern>${LOG_HOME}/archive/${appName}.%d{yyyy-MM-dd}.log.zip</fileNamePattern>
-            <maxHistory>30</maxHistory>
-            <totalSizeCap>2GB</totalSizeCap>
-        </rollingPolicy>
-    </appender>
-
-    <springProfile name="dev,uat,default">
-        <root level="INFO">
-            <appender-ref ref="CONSOLE"/>
-            <appender-ref ref="FILE"/>
-        </root>
-        <logger name="com.twfhclife.autodatastream" level="DEBUG"/>
-    </springProfile>
-
+    <!-- prod 沿用原本只寫檔、不輸出 console 的行為；可用環境變數 LOG_CONSOLE_THRESHOLD 覆寫 -->
     <springProfile name="prod">
-        <root level="INFO">
-            <appender-ref ref="FILE"/>
-        </root>
-        <logger name="com.twfhclife.autodatastream" level="INFO"/>
+        <property name="LOG_CONSOLE_THRESHOLD" value="${LOG_CONSOLE_THRESHOLD:-OFF}"/>
     </springProfile>
+
+    <include resource="com/twfhclife/autologging/logback-base.xml"/>
 
     <logger name="org.springframework.kafka" level="WARN"/>
     <logger name="org.apache.kafka" level="WARN"/>

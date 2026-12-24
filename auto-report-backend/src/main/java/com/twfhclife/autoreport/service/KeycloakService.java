@@ -1,5 +1,6 @@
 package com.twfhclife.autoreport.service;
 
+import com.twfhclife.autologging.LogMasker;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.twfhclife.autoreport.config.AuthProperties;
 import lombok.RequiredArgsConstructor;
@@ -54,10 +55,10 @@ public class KeycloakService {
             }
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "帳號或密碼錯誤");
         } catch (HttpClientErrorException.Unauthorized e) {
-            log.warn("Keycloak 帳密驗證失敗: {}", e.getResponseBodyAsString());
+            log.warn("Keycloak 帳密驗證失敗: {}", LogMasker.summarize(e.getResponseBodyAsString()));
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "帳號或密碼錯誤");
         } catch (HttpClientErrorException e) {
-            log.error("Keycloak 回應錯誤 ({}): {}", e.getStatusCode(), e.getResponseBodyAsString());
+            log.error("Keycloak 回應錯誤 ({}): {}", e.getStatusCode(), LogMasker.summarize(e.getResponseBodyAsString()));
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Keycloak 驗證服務異常");
         } catch (RestClientException e) {
             log.error("無法連線至 Keycloak: {}", e.getMessage());
