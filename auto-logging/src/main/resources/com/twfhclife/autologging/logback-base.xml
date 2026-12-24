@@ -38,7 +38,7 @@
       pattern 內含 }，不能直接寫成 ${LOG_TEXT_PATTERN:-...} 的預設值，所以先另外定義 LOG_TEXT_PATTERN_DEFAULT
     -->
     <property name="LOG_TEXT_PATTERN_DEFAULT"
-              value="%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [${appName}] [%X{traceId:-}] [%-20.20thread] %-40.40logger{39} : %m%n${LOG_EXCEPTION_CONVERSION_WORD:-%wEx}"/>
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [${appName}] [%X{traceId:-}] [%thread] %-40.40logger{39} : %m%n${LOG_EXCEPTION_CONVERSION_WORD:-%wEx}"/>
     <property name="LOG_TEXT_PATTERN" value="${LOG_TEXT_PATTERN:-${LOG_TEXT_PATTERN_DEFAULT}}"/>
 
     <!-- console 一律用文字格式（給人看）；檔案依 logFormat 選擇 text 或 json -->
