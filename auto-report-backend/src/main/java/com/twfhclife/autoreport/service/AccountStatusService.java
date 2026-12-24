@@ -20,7 +20,9 @@ public class AccountStatusService {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    // 固定 HTTP/1.1：JDK HttpClient 預設對 http:// 送 h2c 升級，lock-url 改走 APIM（8280）時，帶 body 的升級請求會卡住到逾時
     private final HttpClient httpClient = HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
             .connectTimeout(Duration.ofSeconds(5))
             .build();
 
