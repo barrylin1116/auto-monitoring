@@ -2,6 +2,7 @@ package com.twfhclife.autodatastream.repository;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 import org.opensearch.client.Request;
 import org.opensearch.client.ResponseException;
 import org.opensearch.client.RestClient;
@@ -39,7 +40,7 @@ public class OpenSearchLogWriter {
     public void writeToIndex(String index, String id, Object document) throws IOException {
         ensureIndex(index);
         Request request;
-        if (id == null || id.isBlank()) {
+        if (StringUtils.isBlank(id)) {
             request = new Request("POST", "/" + index + "/_doc");
         } else {
             request = new Request("PUT", "/" + index + "/_doc/" + encodeId(id));

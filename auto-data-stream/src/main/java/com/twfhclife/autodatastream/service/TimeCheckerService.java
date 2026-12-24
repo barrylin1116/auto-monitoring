@@ -2,6 +2,7 @@ package com.twfhclife.autodatastream.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.opensearch.client.Request;
 import org.opensearch.client.Response;
 import org.opensearch.client.ResponseException;
@@ -29,15 +30,10 @@ public class TimeCheckerService {
 
     static final String HOLIDAY_INDEX = "holiday_setting";
 
-    
-    // 臨時：為了方便測試改為 16:00～17:00，正式為 22:00～06:00
-    static final int NON_WORK_START_HOUR = 16;
-    static final int NON_WORK_END_HOUR = 17;
-
-    
     static final int MAX_CACHE_DATES = 370;
 
     private final RestClient client;
+    private final RuleThresholdService ruleThresholdService;
 
     
     private static final List<DateTimeFormatter> LOGIN_DATETIME_FORMATTERS = List.of(
@@ -53,52 +49,6 @@ public class TimeCheckerService {
     
     private final Map<String, Boolean> nonWorkDayCache = new ConcurrentHashMap<>();
 
-    
-    public boolean isNonWorkTime(long timeMillis) {
-        if (timeMillis <= 0) {
-            return false;
-        }
-        ZoneId zone = ZoneId.systemDefault();
-        Instant instant = Instant.ofEpochMilli(timeMillis);
-        return isNonWorkTimeAt(timeMillis, LocalDate.ofInstant(instant, zone));
-    }
-
-    
-    public boolean isNonWorkTime(String loginTime) {
-        ParsedLogin login = parseLogin(loginTime);
-        if (login == null) {
-            return false;
-        }
-        if (login.dateOnly) {
-            return isNonWorkDay(login.date);
-        }
-        return isNonWorkTime(login.epochMillis);
-    }
-
-    
-    public long toEpochMillis(String loginTime) {
-        ParsedLogin login = parseLogin(loginTime);
-        return login == null ? 0L : login.epochMillis;
-    }
-
-    
-    public String toDayKey(String loginTime) {
-        ParsedLogin login = parseLogin(loginTime);
-        return login == null ? null : login.date.toString();
-    }
-
-    
-    public boolean isNonWorkTime(long eventTimeMillis, String loginTime) {
-        ParsedLogin login = parseLogin(loginTime);
-        if (login == null) {
-            return isNonWorkTime(eventTimeMillis);
-        }
-        if (login.dateOnly) {
-            return isNonWorkTimeAt(eventTimeMillis, login.date);
-        }
-        return isNonWorkTime(login.epochMillis);
-    }
-
     private boolean isNonWorkTimeAt(long timeMillis, LocalDate date) {
         if (isNonWorkDay(date)) {
             return true;
@@ -111,20 +61,25 @@ public class TimeCheckerService {
     }
 
     /**
-     * 判斷小時是否落在非上班時段（含起始小時、不含結束小時）。
-     * 起始 <= 結束：同一天內的時段（例如 16～17），兩個條件須同時成立；
-     * 起始 > 結束：跨午夜的時段（例如 22～6），符合其中一段即可。
+     * 使用DB配置
+     * @param hour
+     * @return
      */
-    static boolean inNonWorkHours(int hour) {
-        if (NON_WORK_START_HOUR <= NON_WORK_END_HOUR) {
-            return hour >= NON_WORK_START_HOUR && hour < NON_WORK_END_HOUR;
+    boolean inNonWorkHours(int hour) {
+        int startHour = ruleThresholdService.threshold("OFF_HOURS_LOGIN_START_HOUR");
+        int endHour = ruleThresholdService.threshold("OFF_HOURS_LOGIN_END_HOUR");
+        if (startHour < 0 || startHour > 23 || endHour < 0 || endHour > 23 || startHour == endHour) {
+            return false;
         }
-        return hour >= NON_WORK_START_HOUR || hour < NON_WORK_END_HOUR;
+        if (startHour < endHour) {
+            return hour >= startHour && hour < endHour;
+        }
+        return hour >= startHour || hour < endHour;
     }
 
     
     static ParsedLogin parseLogin(String value) {
-        if (value == null || value.isBlank()) {
+        if (StringUtils.isBlank(value)) {
             return null;
         }
         String v = value.trim();

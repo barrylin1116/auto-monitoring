@@ -3,6 +3,7 @@ package com.twfhclife.autodatastream.kafka;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.twfhclife.autodatastream.model.LogEntry;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -21,7 +22,7 @@ public final class OtelLogDecoder {
     }
 
     public static LogEntry decode(String json, ObjectMapper mapper) throws Exception {
-        if (json == null || json.isBlank()) {
+        if (StringUtils.isBlank(json)) {
             return null;
         }
         JsonNode root = mapper.readTree(json);
@@ -45,7 +46,7 @@ public final class OtelLogDecoder {
             for (JsonNode attr : attrs) {
                 String key = attr.path("key").asText(null);
                 JsonNode value = attr.path("value").path("stringValue");
-                if (key != null && !value.isMissingNode() && !value.isNull()) {
+                if (StringUtils.isNotEmpty(key) && !value.isMissingNode() && !value.isNull()) {
                     fields.put(key, value);
                 }
             }
@@ -90,7 +91,7 @@ public final class OtelLogDecoder {
             entry.setAttributes(attributes);
         }
         String bizName = entry.getBizName();
-        int separator = bizName == null ? -1 : bizName.lastIndexOf('_');
+        int separator = StringUtils.isEmpty(bizName) ? -1 : bizName.lastIndexOf('_');
         if (separator <= 0) {
             log.warn("Skipped log message with invalid bizName [{}]: missing '_' prefix", bizName);
             return null;

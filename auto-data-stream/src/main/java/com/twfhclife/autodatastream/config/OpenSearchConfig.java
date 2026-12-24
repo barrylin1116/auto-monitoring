@@ -1,6 +1,7 @@
 package com.twfhclife.autodatastream.config;
 
 import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.http.Header;
 import org.apache.http.HttpHost;
 import org.apache.http.conn.ssl.NoopHostnameVerifier;
@@ -12,7 +13,6 @@ import org.opensearch.client.RestClientBuilder;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.util.StringUtils;
 
 import javax.net.ssl.SSLContext;
 import java.nio.charset.StandardCharsets;
@@ -43,13 +43,13 @@ public class OpenSearchConfig {
     @Bean(destroyMethod = "close")
     public RestClient openSearchRestClient() throws Exception {
         RestClientBuilder builder = RestClient.builder(new HttpHost(host, port, schema));
-        if (StringUtils.hasText(username)) {
+        if (StringUtils.isNotBlank(username)) {
             String token = Base64.getEncoder().encodeToString(
                     (username + ":" + password).getBytes(StandardCharsets.UTF_8));
             builder.setDefaultHeaders(new Header[]{
                     new BasicHeader("Authorization", "Basic " + token)});
         }
-        if ("https".equals(schema)) {
+        if (StringUtils.equals("https", schema)) {
             //忽略https驗證
             SSLContext sslContext = SSLContextBuilder.create()
                     .loadTrustMaterial(null, (chain, authType) -> true)

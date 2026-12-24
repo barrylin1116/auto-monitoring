@@ -5,16 +5,17 @@ import com.twfhclife.autodatastream.service.TimeCheckerService;
 import function com.twfhclife.autodatastream.model.LogEntry.getAttr;
 
 global TimeCheckerService timeCheckerService;
+global com.twfhclife.autodatastream.service.RuleThresholdService ruleThresholdService;
 global String systemPrefix;
 
-// 單日同一帳號、同一 URL 為 PolicyDetail 超過 50 筆（僅處理 bizName 以 OPERATION 結尾的業務）
+// 單日同一帳號、同一 URL 為 PolicyDetail 超過門檻（matchedRuleThreshold：TOO_MANY_DAILY_CASE_DETAILS_COUNT）
 rule "TOO_MANY_DAILY_CASE_DETAILS"
     when
         $e : LogEntry( bizName != null, bizName.endsWith("OPERATION") )
         $url : String() from getAttr($e.attributes, systemPrefix, "url")
         eval( "PolicyDetail".equals($url) )
         $acc : String() from getAttr($e.attributes, systemPrefix, "account")
-        $logs : java.util.List( size > 50 ) from collect(
+        $logs : java.util.List( size > ruleThresholdService.threshold("TOO_MANY_DAILY_CASE_DETAILS_COUNT") ) from collect(
             LogEntry( bizName == $e.bizName,
                       getAttr(attributes, systemPrefix, "url") == $url,
                       getAttr(attributes, systemPrefix, "account") == $acc,
@@ -23,14 +24,14 @@ rule "TOO_MANY_DAILY_CASE_DETAILS"
         $e.addMatchedRule( "TOO_MANY_DAILY_CASE_DETAILS", $logs );
 end
 
-// 同一使用者單日案件撤回超過 5 次（僅處理 bizName 以 OPERATION 結尾的業務）
+// 同一使用者單日案件撤回超過門檻（matchedRuleThreshold：TOO_MANY_DAILY_CASE_WITHDRAWAL_COUNT）
 rule "TOO_MANY_DAILY_CASE_WITHDRAWAL"
     when
         $e : LogEntry( bizName != null, bizName.endsWith("OPERATION") )
         $url : String() from getAttr($e.attributes, systemPrefix, "url")
         eval( "WithdrawPolicy".equals($url) )
         $acc : String() from getAttr($e.attributes, systemPrefix, "account")
-        $logs : java.util.List( size > 5 ) from collect(
+        $logs : java.util.List( size > ruleThresholdService.threshold("TOO_MANY_DAILY_CASE_WITHDRAWAL_COUNT") ) from collect(
             LogEntry( bizName == $e.bizName,
                       getAttr(attributes, systemPrefix, "url") == $url,
                       getAttr(attributes, systemPrefix, "account") == $acc,
@@ -39,14 +40,14 @@ rule "TOO_MANY_DAILY_CASE_WITHDRAWAL"
         $e.addMatchedRule( "TOO_MANY_DAILY_CASE_WITHDRAWAL", $logs );
 end
 
-// 同一案件撤回超過 2 次：以操作内容整串字串作為同一案件依據（僅處理 bizName 以 OPERATION 結尾的業務）
+// 同一案件撤回超過門檻（matchedRuleThreshold：TOO_MANY_CASE_WITHDRAWAL_COUNT）：以操作内容整串字串作為同一案件依據
 rule "TOO_MANY_CASE_WITHDRAWAL"
     when
         $e : LogEntry( bizName != null, bizName.endsWith("OPERATION") )
         $url : String() from getAttr($e.attributes, systemPrefix, "url")
         eval( "WithdrawPolicy".equals($url) )
         $caseKey : String() from getAttr($e.attributes, systemPrefix, "action_content")
-        $logs : java.util.List( size > 2 ) from collect(
+        $logs : java.util.List( size > ruleThresholdService.threshold("TOO_MANY_CASE_WITHDRAWAL_COUNT") ) from collect(
             LogEntry( bizName == $e.bizName,
                       getAttr(attributes, systemPrefix, "url") == $url,
                       getAttr(attributes, systemPrefix, "action_content") == $caseKey,
@@ -55,14 +56,14 @@ rule "TOO_MANY_CASE_WITHDRAWAL"
         $e.addMatchedRule( "TOO_MANY_CASE_WITHDRAWAL", $logs );
 end
 
-// 同一 URL 為 PolicyDetail + action_content 單日查詢超過 10 次（僅處理 bizName 以 OPERATION 結尾的業務）
+// 同一 URL 為 PolicyDetail + action_content 單日查詢超過門檻（matchedRuleThreshold：TOO_MANY_DAILY_CASE_QUERY_COUNT）
 rule "TOO_MANY_DAILY_CASE_QUERY"
     when
         $e : LogEntry( bizName != null, bizName.endsWith("OPERATION") )
         $url : String() from getAttr($e.attributes, systemPrefix, "url")
         eval( "PolicyDetail".equals($url) )
         $actionContent : String() from getAttr($e.attributes, systemPrefix, "action_content")
-        $logs : java.util.List( size > 10 ) from collect(
+        $logs : java.util.List( size > ruleThresholdService.threshold("TOO_MANY_DAILY_CASE_QUERY_COUNT") ) from collect(
             LogEntry( bizName == $e.bizName,
                       getAttr(attributes, systemPrefix, "url") == $url,
                       getAttr(attributes, systemPrefix, "action_content") == $actionContent,

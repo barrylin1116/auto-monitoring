@@ -3,6 +3,7 @@ package com.twfhclife.autodatastream.repository;
 import com.twfhclife.autodatastream.model.ExceptionEvent;
 import com.twfhclife.autodatastream.service.EventNoGenerator;
 import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 import org.opensearch.client.Request;
 import org.opensearch.client.ResponseException;
 import org.opensearch.client.RestClient;
@@ -54,7 +55,7 @@ public class ExceptionEventWriter {
     private final AtomicBoolean indexEnsured = new AtomicBoolean(false);
 
     public void write(ExceptionEvent event) throws IOException {
-        if (event.getEventNo() == null || event.getEventNo().isBlank()) {
+        if (StringUtils.isBlank(event.getEventNo())) {
             event.setEventNo(eventNoGenerator.next());
         }
         ensureIndex();

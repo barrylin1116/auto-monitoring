@@ -1,6 +1,8 @@
 package com.twfhclife.autodatastream.config;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.kie.api.KieServices;
 import org.kie.api.builder.KieBuilder;
 import org.kie.api.builder.KieFileSystem;
@@ -25,6 +27,7 @@ import java.util.stream.Stream;
 
 @Slf4j
 @Configuration
+@RequiredArgsConstructor
 public class DroolsConfig {
 
     public static final String BIZ_MISF_LOGIN = "MISF_LOGIN";
@@ -42,14 +45,16 @@ public class DroolsConfig {
             "classpath*:com/twfhclife/autodatastream/logrules/**/*.drl";
     private static final String DRL_SUFFIX = ".drl";
 
+    private final Environment environment;
+
     @Bean
-    public KieContainer kieContainer(Environment environment) {
+    public KieContainer kieContainer() {
         KieServices kieServices = KieServices.Factory.get();
-        Optional<ExternalRules> externalRules = findExternalRules(environment);
-        if (externalRules.isEmpty()) {
+        Optional<ExternalRules> external = findExternalRules(environment);
+        if (external.isEmpty()) {
             return kieServices.getKieClasspathContainer();
         }
-        return buildExternalContainer(kieServices, externalRules.get());
+        return buildExternalContainer(kieServices, external.get());
     }
 
     private Optional<ExternalRules> findExternalRules(Environment environment) {
@@ -94,7 +99,7 @@ public class DroolsConfig {
     }
 
     private void addConfigLocations(List<Path> directories, String rawLocations) {
-        if (rawLocations == null || rawLocations.isBlank()) {
+        if (StringUtils.isBlank(rawLocations)) {
             return;
         }
         String[] locations = rawLocations.split(",");
@@ -108,7 +113,7 @@ public class DroolsConfig {
 
     private Path toDirectory(String rawLocation) {
         String location = rawLocation.trim();
-        if (location.isEmpty() || location.startsWith("classpath:")) {
+        if (StringUtils.isEmpty(location) || location.startsWith("classpath:")) {
             return null;
         }
         if (location.startsWith("optional:")) {
@@ -168,7 +173,7 @@ public class DroolsConfig {
             throw new IllegalStateException("外部 kmodule.xml 建置失敗：" + rules.kmodule()
                     + "，錯誤：" + kieBuilder.getResults());
         }
-        return kieServices.newKieContainer(kieServices.getRepository().getDefaultReleaseId());
+        return kieServices.newKieContainer(kieBuilder.getKieModule().getReleaseId());
     }
 
     private List<Path> findDrls(Path resourceRoot) {
@@ -189,13 +194,13 @@ public class DroolsConfig {
             int added = 0;
             for (Resource resource : resources) {
                 String fileName = resource.getFilename();
-                if (fileName == null || overriddenFileNames.contains(fileName)) {
+                if (StringUtils.isBlank(fileName) || overriddenFileNames.contains(fileName)) {
                     continue;
                 }
                 try (InputStream inputStream = resource.getInputStream()) {
                     byte[] content = inputStream.readAllBytes();
                     String packageName = extractPackageName(content);
-                    String folder = packageName.isBlank() ? "classpath-rules" : packageName.replace('.', '/');
+                    String folder = StringUtils.isBlank(packageName) ? "classpath-rules" : packageName.replace('.', '/');
                     kieFileSystem.write(KFS_ROOT + folder + "/" + (++added) + "-" + fileName,
                             kieServices.getResources().newByteArrayResource(content));
                 }

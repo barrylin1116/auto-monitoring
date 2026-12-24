@@ -4,6 +4,7 @@ import com.twfhclife.autodatastream.config.DroolsConfig;
 import com.twfhclife.autodatastream.handler.CommonLogRuleHandler;
 import com.twfhclife.autodatastream.model.MisfOperationInfo;
 import com.twfhclife.autodatastream.model.LogEntry;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
@@ -18,7 +19,7 @@ public class MISFOperationConverter implements BizDocumentConverter {
 
     @Override
     public Object convert(LogEntry entry) {
-        if (entry == null || !bizName().equals(entry.getBizName())) {
+        if (entry == null || !StringUtils.equals(bizName(), entry.getBizName())) {
             return entry;
         }
         String prefix = CommonLogRuleHandler.prefixOf(bizName());

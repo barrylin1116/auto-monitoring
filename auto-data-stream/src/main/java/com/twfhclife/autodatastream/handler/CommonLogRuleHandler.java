@@ -9,6 +9,8 @@ import com.twfhclife.autodatastream.repository.ExceptionSettingRepository;
 import com.twfhclife.autodatastream.service.AccountService;
 import com.twfhclife.autodatastream.service.ExceptionNotifyService;
 import com.twfhclife.autodatastream.service.LogRuleService;
+import com.twfhclife.autodatastream.service.RuleThresholdService;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -40,6 +42,7 @@ public class CommonLogRuleHandler {
     private final ConfigDictionaryRepository configDictionaryRepository;
     private final AccountService accountService;
     private final ExceptionNotifyService notifyService;
+    private final RuleThresholdService ruleThresholdService;
 
     
     private final Map<String, Map<String, ExceptionSetting>> settingCache = new ConcurrentHashMap<>();
@@ -55,13 +58,15 @@ public class CommonLogRuleHandler {
                                 ExceptionEventWriter exceptionEventWriter,
                                 ConfigDictionaryRepository configDictionaryRepository,
                                 AccountService accountService,
-                                ExceptionNotifyService notifyService) {
+                                ExceptionNotifyService notifyService,
+                                RuleThresholdService ruleThresholdService) {
         this.logRuleService = logRuleService;
         this.exceptionSettingRepository = exceptionSettingRepository;
         this.exceptionEventWriter = exceptionEventWriter;
         this.configDictionaryRepository = configDictionaryRepository;
         this.accountService = accountService;
         this.notifyService = notifyService;
+        this.ruleThresholdService = ruleThresholdService;
     }
 
     
@@ -124,13 +129,13 @@ public class CommonLogRuleHandler {
             for (ExceptionSetting setting : changed) {
                 String systemType = setting.getSystemType();
                 String eventType = setting.getEventType();
-                if (systemType == null || systemType.isBlank() || eventType == null || eventType.isBlank()) {
+                if (StringUtils.isBlank(systemType) || StringUtils.isBlank(eventType)) {
                     continue;
                 }
                 settingCache.computeIfAbsent(systemType, k -> new ConcurrentHashMap<>())
                         .put(eventType, setting);
                 String updatedAt = setting.getUpdatedAt();
-                if (updatedAt != null && (watermark == null || updatedAt.compareTo(watermark) > 0)) {
+                if (StringUtils.isNotBlank(updatedAt) && (StringUtils.isBlank(watermark) || updatedAt.compareTo(watermark) > 0)) {
                     watermark = updatedAt;
                 }
             }
@@ -188,7 +193,7 @@ public class CommonLogRuleHandler {
 
     
     public static String prefixOf(String bizName) {
-        if (bizName == null || bizName.isBlank()) {
+        if (StringUtils.isBlank(bizName)) {
             return "";
         }
         int last = bizName.lastIndexOf('_');
@@ -201,18 +206,18 @@ public class CommonLogRuleHandler {
     
     private static String riskLevel(ExceptionSetting setting) {
         String risk = setting == null ? null : setting.getRiskLevel();
-        return risk != null && !risk.isBlank() ? risk : RISK_DEFAULT;
+        return StringUtils.isNotBlank(risk) ? risk : RISK_DEFAULT;
     }
 
     
     private String describe(String rule) {
-        if (rule == null) {
+        if (StringUtils.isBlank(rule)) {
             return null;
         }
         try {
             Map<String, String> labels = configDictionaryRepository.findByType(DICT_MATCHED_RULE);
             String label = labels.get(rule);
-            return label != null ? label : rule;
+            return StringUtils.defaultIfBlank(label, rule);
         } catch (Exception e) {
             log.warn("Failed to load matchedRule dictionary: {}", e.getMessage());
             return rule;
@@ -221,12 +226,13 @@ public class CommonLogRuleHandler {
 
     
     private String describeDetail(String rule) {
-        return rule == null ? null : matchedRuleDetails.get(rule);
+        String detail = StringUtils.isBlank(rule) ? null : matchedRuleDetails.get(rule);
+        return detail == null ? null : ruleThresholdService.resolvePlaceholders(detail);
     }
 
     
     private List<ExceptionSetting> findSettings(String system) {
-        if (system == null || system.isBlank()) {
+        if (StringUtils.isBlank(system)) {
             return List.of();
         }
         Map<String, ExceptionSetting> byEventType = settingCache.get(system);
@@ -234,7 +240,7 @@ public class CommonLogRuleHandler {
             return List.of();
         }
         return byEventType.values().stream()
-                .filter(setting -> system.equals(setting.getSystemType()))
+                .filter(setting -> StringUtils.equals(system, setting.getSystemType()))
                 .toList();
     }
 
@@ -245,7 +251,7 @@ public class CommonLogRuleHandler {
         }
         return settings.stream()
                 .map(ExceptionSetting::getEventType)
-                .filter(et -> et != null && !et.isBlank())
+                .filter(StringUtils::isNotBlank)
                 .distinct()
                 .toList();
     }
@@ -253,7 +259,7 @@ public class CommonLogRuleHandler {
     
     private static ExceptionSetting settingFor(List<ExceptionSetting> settings, String rule) {
         return settings.stream()
-                .filter(setting -> rule.equals(setting.getEventType()))
+                .filter(setting -> StringUtils.equals(rule, setting.getEventType()))
                 .findFirst()
                 .orElse(null);
     }
@@ -299,7 +305,7 @@ public class CommonLogRuleHandler {
 
     
     private static boolean isAutoClose(ExceptionSetting setting) {
-        return setting != null && "Y".equalsIgnoreCase(setting.getAutoClose());
+        return setting != null && StringUtils.equalsIgnoreCase("Y", setting.getAutoClose());
     }
 
     
@@ -319,7 +325,7 @@ public class CommonLogRuleHandler {
         }
 
         static AutoProcessAction of(ExceptionSetting setting) {
-            if (setting == null || setting.getAutoProcess() == null) {
+            if (setting == null || StringUtils.isBlank(setting.getAutoProcess())) {
                 return NONE;
             }
             return switch (setting.getAutoProcess().trim().toUpperCase()) {

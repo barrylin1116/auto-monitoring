@@ -1,5 +1,6 @@
 package com.twfhclife.autodatastream.kafka;
 
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
@@ -19,7 +20,7 @@ public class MessageIdDeduplicator {
 
     
     public boolean isDuplicate(String id) {
-        if (id == null || id.isBlank()) {
+        if (StringUtils.isBlank(id)) {
             return false;
         }
         long now = System.currentTimeMillis();
