@@ -179,4 +179,51 @@ public class TimeCheckerService {
             throw e;
         }
     }
+
+
+
+    public boolean isNonWorkTime(long timeMillis) {
+        if (timeMillis <= 0) {
+            return false;
+        }
+        ZoneId zone = ZoneId.systemDefault();
+        Instant instant = Instant.ofEpochMilli(timeMillis);
+        return isNonWorkTimeAt(timeMillis, LocalDate.ofInstant(instant, zone));
+    }
+
+
+    public boolean isNonWorkTime(String loginTime) {
+        ParsedLogin login = parseLogin(loginTime);
+        if (login == null) {
+            return false;
+        }
+        if (login.dateOnly) {
+            return isNonWorkDay(login.date);
+        }
+        return isNonWorkTime(login.epochMillis);
+    }
+
+
+    public long toEpochMillis(String loginTime) {
+        ParsedLogin login = parseLogin(loginTime);
+        return login == null ? 0L : login.epochMillis;
+    }
+
+
+    public String toDayKey(String loginTime) {
+        ParsedLogin login = parseLogin(loginTime);
+        return login == null ? null : login.date.toString();
+    }
+
+
+    public boolean isNonWorkTime(long eventTimeMillis, String loginTime) {
+        ParsedLogin login = parseLogin(loginTime);
+        if (login == null) {
+            return isNonWorkTime(eventTimeMillis);
+        }
+        if (login.dateOnly) {
+            return isNonWorkTimeAt(eventTimeMillis, login.date);
+        }
+        return isNonWorkTime(login.epochMillis);
+    }
 }
