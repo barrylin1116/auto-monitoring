@@ -1,5 +1,7 @@
 package com.twfhclife.autoreport.config;
 
+import com.twfhclife.autologging.LogKeys;
+import com.twfhclife.autologging.LogContext;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.twfhclife.autoreport.service.JwtService;
 import lombok.RequiredArgsConstructor;
@@ -45,14 +47,18 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             return;
         }
 
+        String username;
         try {
-            jwtService.parseUsername(header.substring(BEARER_PREFIX.length()));
+            username = jwtService.parseUsername(header.substring(BEARER_PREFIX.length()));
         } catch (Exception e) {
             unauthorized(response, "登入憑證無效或已過期");
             return;
         }
 
-        filterChain.doFilter(request, response);
+        // 已登入請求的 log 帶上操作者帳號（traceId 由 auto-logging 的 TraceIdFilter 設定）
+        try (LogContext ignored = LogContext.open().put(LogKeys.ACCOUNT, username)) {
+            filterChain.doFilter(request, response);
+        }
     }
 
     private void unauthorized(HttpServletResponse response, String message) throws IOException {

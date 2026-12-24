@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  JSON 格式檔案（一行一筆，給 Filebeat / Logstash 收）：${LOG_HOME}/${LOG_FILE_NAME}.json
+  欄位：@timestamp、level、logger_name、thread_name、message、stack_trace、service、env，以及所有 MDC（traceId、bizName、account…）
+-->
+<included>
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_HOME}/${LOG_FILE_NAME}.json</file>
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <!-- 不輸出 logback context 屬性（appName 等設定值），服務識別改用下面的 service／env -->
+            <includeContext>false</includeContext>
+            <customFields>{"service":"${appName}","env":"${appEnv}"}</customFields>
+            <throwableConverter class="net.logstash.logback.stacktrace.ShortenedThrowableConverter">
+                <maxDepthPerThrowable>60</maxDepthPerThrowable>
+                <rootCauseFirst>true</rootCauseFirst>
+            </throwableConverter>
+        </encoder>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_HOME}/archive/${LOG_FILE_NAME}.%d{yyyy-MM-dd}.json.zip</fileNamePattern>
+            <maxHistory>${LOG_MAX_HISTORY}</maxHistory>
+            <totalSizeCap>${LOG_TOTAL_SIZE_CAP}</totalSizeCap>
+        </rollingPolicy>
+    </appender>
+</included>

@@ -1,5 +1,6 @@
 package com.twfhclife.autoreport.service;
 
+import com.twfhclife.autologging.LogMasker;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.twfhclife.autoreport.entity.primary.User;
 import lombok.extern.slf4j.Slf4j;
@@ -69,7 +70,7 @@ public class LoginFailNotifyService {
                 return true;
             }
             log.warn("Login-fail API [{}] failed, HTTP {}: {}",
-                    url, response.statusCode(), response.body());
+                    url, response.statusCode(), LogMasker.summarize(response.body()));
             return false;
         } catch (Exception e) {
             log.error("Failed to call login-fail API [{}]: {}", url, e.getMessage());

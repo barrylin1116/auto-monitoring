@@ -1,5 +1,6 @@
 package com.twfhclife.autodatastream.service;
 
+import com.twfhclife.autologging.LogMasker;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -71,7 +72,7 @@ public class AccountService {
                 return new LockResult(true, "HTTP " + response.statusCode());
             }
             log.warn("Update account [{}] to status [{}] failed via [{}], HTTP {}: {}",
-                    account, status, lockUrl, response.statusCode(), response.body());
+                    account, status, lockUrl, response.statusCode(), LogMasker.summarize(response.body()));
             return new LockResult(false, "HTTP " + response.statusCode());
         } catch (Exception e) {
             log.error("Failed to call account status API [{}] for account [{}] ({}): {}",

@@ -1,5 +1,6 @@
 package com.twfhclife.autoreport.service;
 
+import com.twfhclife.autologging.LogMasker;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -70,7 +71,7 @@ public class AccountStatusService {
                 return true;
             }
             log.warn("Update account [{}] to status [{}] failed via [{}], HTTP {}: {}",
-                    account, status, lockUrl, response.statusCode(), response.body());
+                    account, status, lockUrl, response.statusCode(), LogMasker.summarize(response.body()));
             return false;
         } catch (Exception e) {
             log.error("Failed to call account status API [{}] for account [{}] ({}): {}",

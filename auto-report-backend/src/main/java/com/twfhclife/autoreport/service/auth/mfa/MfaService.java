@@ -61,12 +61,11 @@ public class MfaService {
         }
 
         // 先存再送：發送失敗時作廢挑戰，避免留下使用者收不到驗證碼的挑戰
-        if (!send(purpose, sender, user, otp)) {
+        if (!send(purpose, sender, user, otp, mfaToken)) {
             challengeStore.delete(purpose, mfaToken);
             throw sendFailed();
         }
-        log.info("{} 帳號 {} 已建立挑戰並透過 {} 發送驗證碼. mfaToken: {}",
-                purpose.logTag(), user.getUserId(), sender.channel(), mask(mfaToken));
+        log.info("{} 帳號 {} 已建立挑戰. mfaToken: {}", purpose.logTag(), user.getUserId(), mask(mfaToken));
         return toChallenge(mfaToken, sender, user);
     }
 
@@ -103,11 +102,11 @@ public class MfaService {
         }
 
         // 新驗證碼已生效；發送失敗時使用者可在間隔後再重送
-        if (!send(purpose, sender, user, otp)) {
+        log.info("{} 帳號 {} 第 {} 次重新發送驗證碼. mfaToken: {}",
+                purpose.logTag(), user.getUserId(), reissue.resends(), mask(mfaToken));
+        if (!send(purpose, sender, user, otp, mfaToken)) {
             throw sendFailed();
         }
-        log.info("{} 帳號 {} 第 {} 次重新發送驗證碼（{}）. mfaToken: {}",
-                purpose.logTag(), user.getUserId(), reissue.resends(), sender.channel(), mask(mfaToken));
         return toChallenge(mfaToken, sender, user);
     }
 
@@ -152,14 +151,28 @@ public class MfaService {
         return attempt.username();
     }
 
-    private boolean send(MfaPurpose purpose, OtpSender sender, User user, String otp) {
+    /**
+     * 發送驗證碼並記錄結果。「已交付」只代表 SMTP／簡訊平台收下請求，不代表使用者已收到。
+     *
+     * @return 是否可以讓使用者繼續輸入驗證碼（發送失敗為 false）
+     */
+    private boolean send(MfaPurpose purpose, OtpSender sender, User user, String otp, String mfaToken) {
         AuthProperties.Mfa mfa = authProperties.getMfa();
+        String target = sender.maskedTarget(user);
+        boolean delivered;
         try {
-            sender.send(user, purpose.message(mfa, otp, mfa.getOtpTtlSeconds()));
+            delivered = sender.send(user, purpose.message(mfa, otp, mfa.getOtpTtlSeconds()));
         } catch (Exception e) {
-            log.error("{} 帳號 {} 透過 {} 發送驗證碼失敗：{}",
-                    purpose.logTag(), user.getUserId(), sender.channel(), e.getMessage(), e);
+            log.error("{} 帳號 {} 透過 {} 發送驗證碼失敗，收件：{}，原因：{}. mfaToken: {}",
+                    purpose.logTag(), user.getUserId(), sender.channel(), target, e.getMessage(), mask(mfaToken), e);
             return false;
+        }
+        if (delivered) {
+            log.info("{} 帳號 {} 驗證碼已交付 {} 管道，收件：{}. mfaToken: {}",
+                    purpose.logTag(), user.getUserId(), sender.channel(), target, mask(mfaToken));
+        } else {
+            log.warn("{} 帳號 {} 驗證碼未實際發送（{} 發送開關關閉，僅 log-otp），收件：{}. mfaToken: {}",
+                    purpose.logTag(), user.getUserId(), sender.channel(), target, mask(mfaToken));
         }
         if (mfa.isLogOtp()) {
             log.info("{}[僅限開發環境] 帳號 {} 的驗證碼：{}", purpose.logTag(), user.getUserId(), otp);

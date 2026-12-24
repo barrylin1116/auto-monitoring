@@ -1,5 +1,8 @@
 package com.twfhclife.autodatastream.kafka;
 
+import com.twfhclife.autologging.LogMasker;
+import com.twfhclife.autologging.LogKeys;
+import com.twfhclife.autologging.LogContext;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.twfhclife.autodatastream.converter.BizDocumentConverterRegistry;
 import com.twfhclife.autodatastream.handler.CommonLogRuleHandler;
@@ -37,12 +40,16 @@ public class LogConsumerListener {
 
     @KafkaListener(topicPattern = "${app.topics.pattern}", groupId = "${spring.kafka.consumer.group-id}")
     public void onLogMessage(@Payload String message, Acknowledgment acknowledgment) {
+        // 每筆訊息一個 traceId；解析後補上 bizName／logId，規則判斷、寫入、通知的 log 都帶得到。
+        // 不用 try-with-resources：它會在 catch 之前就還原 MDC，錯誤 log 反而帶不到
+        LogContext ctx = LogContext.open().put(LogKeys.TRACE_ID, LogContext.newTraceId());
         try {
             LogEntry entry = OtelLogDecoder.decode(message, objectMapper);
             if (entry == null) {
                 log.warn("Skipped blank/unparseable log message");
                 return;
             }
+            ctx.put(LogKeys.BIZ_NAME, entry.getBizName()).put(LogKeys.LOG_ID, entry.getId());
             if (deduplicator.isDuplicate(entry.getId())) {
                 log.debug("Skipped duplicate log message id [{}]", entry.getId());
                 return;
@@ -50,11 +57,13 @@ public class LogConsumerListener {
             writeToOpenSearch(entry);
             commonLogRuleHandler.handle(entry);
         } catch (Exception e) {
-            log.error("Failed to process log message [{}]", message, e);
+            // 原始訊息含業務資料，只留遮罩後的摘要
+            log.error("Failed to process log message [{}]", LogMasker.summarize(message), e);
         } finally {
             if (acknowledgment != null) {
                 acknowledgment.acknowledge();
             }
+            ctx.close();
         }
     }
 

@@ -2,6 +2,7 @@ package com.twfhclife.autoreport.service;
 
 import com.twfhclife.autoreport.config.AuthProperties;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -17,6 +18,7 @@ import java.util.Base64;
 import java.util.UUID;
 
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CaptchaService {
@@ -144,7 +146,7 @@ public class CaptchaService {
 
             return Base64.getEncoder().encodeToString(imageBytes);
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("驗證碼圖片轉 Base64 失敗：{}", e.getMessage(), e);
         }
         return null;
     }
