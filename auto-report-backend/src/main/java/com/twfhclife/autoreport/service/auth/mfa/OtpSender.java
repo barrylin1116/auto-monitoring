@@ -17,6 +17,12 @@ public interface OtpSender {
     /** 顯示給使用者看的遮罩後收件位址。 */
     String maskedTarget(User user);
 
-    /** 發送已套好驗證碼的內容（內容依 {@link MfaPurpose} 決定）。 */
-    void send(User user, OtpMessage message);
+    /**
+     * 發送已套好驗證碼的內容（內容依 {@link MfaPurpose} 決定）。
+     *
+     * @return {@code true}：已交給外部管道（SMTP／簡訊平台）；{@code false}：管道發送開關關閉，未實際發送
+     *         （只會發生在 log-otp 開啟的開發環境）
+     * @throws RuntimeException 發送失敗
+     */
+    boolean send(User user, OtpMessage message);
 }
