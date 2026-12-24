@@ -1,5 +1,6 @@
 package com.twfhclife.autoreport.service;
 
+import com.twfhclife.autologging.LogMasker;
 import com.twfhclife.autonotify.service.SmsMailService;
 import com.twfhclife.autoreport.model.ConfigDictionary;
 import com.twfhclife.autoreport.model.ExceptionEvent;
@@ -47,21 +48,26 @@ public class ExceptionNotifyService {
 
         try {
             if (subject == null || subject.isBlank()) {
-                log.info("未設定 mailSubject，不寄送 Mail. from={}, to={}", mailFrom, mailTo);
+                log.info("未設定 mailSubject，不寄送 Mail. eventNo={}, from={}, to={}",
+                        event.getEventNo(), mailFrom, LogMasker.maskRecipients(mailTo));
             } else if (mailTemplate == null || mailTemplate.isBlank()) {
-                log.info("未設定 mailTemplate，不寄送 Mail. from={}, to={}, subject={}",
-                        mailFrom, mailTo, subject);
+                log.info("未設定 mailTemplate，不寄送 Mail. eventNo={}, from={}, to={}, subject={}",
+                        event.getEventNo(), mailFrom, LogMasker.maskRecipients(mailTo), subject);
             } else {
                 String mailContent = render(mailTemplate, variables(event, autoProcessed, true, groups));
-                log.info("Mail from={}, to={}, subject={}\n{}", mailFrom, mailTo, subject, mailContent);
+                // 內容含帳號等事件明細，只在 DEBUG 輸出摘要
+                log.info("寄送異常通知 Mail. eventNo={}, from={}, to={}, subject={}",
+                        event.getEventNo(), mailFrom, LogMasker.maskRecipients(mailTo), subject);
+                log.debug("異常通知 Mail 內容摘要. eventNo={}, content={}", event.getEventNo(), LogMasker.summarize(mailContent));
                 smsMailService.sendMail(mailFrom, mailTo, null, null, subject, mailContent);
             }
 
             if (smsTemplate == null || smsTemplate.isBlank()) {
-                log.info("未設定 smsTemplate，不發送 SMS. to={}", smsTo);
+                log.info("未設定 smsTemplate，不發送 SMS. eventNo={}, to={}", event.getEventNo(), LogMasker.maskRecipients(smsTo));
             } else {
                 String smsContent = render(smsTemplate, variables(event, autoProcessed, false, groups));
-                log.info("SMS to={}, content=\n{}", smsTo, smsContent);
+                log.info("發送異常通知 SMS. eventNo={}, to={}", event.getEventNo(), LogMasker.maskRecipients(smsTo));
+                log.debug("異常通知 SMS 內容摘要. eventNo={}, content={}", event.getEventNo(), LogMasker.summarize(smsContent));
                 smsMailService.sendSms(smsTo, smsContent);
             }
         } catch (Exception e) {

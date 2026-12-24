@@ -1,5 +1,6 @@
 package com.twfhclife.autonotify.manager;
 
+import com.twfhclife.autologging.LogMasker;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 
@@ -106,8 +107,9 @@ public class MailManager {
         if (null == bccTo) bccTo = new ArrayList<>();
 
         if (isLogEnabled) {
-            log.debug("Send email without attachment:\nSUBJECT:{}\nFROM:{}\nTO:{}\nCC:{}\nBCC:{}",
-                    title, from, String.join(",", sendTo), String.join(",", ccTo), String.join(",", bccTo));
+            log.debug("準備寄送 MAIL. title={}, from={}, to={}, cc={}, bcc={}",
+                    title, from, LogMasker.maskRecipients(sendTo), LogMasker.maskRecipients(ccTo),
+                    LogMasker.maskRecipients(bccTo));
         }
 
         if (isBlank(from)) throw new IllegalArgumentException("缺少必填參數: from");
@@ -122,7 +124,7 @@ public class MailManager {
             message.setContent(content, "text/html;charset=UTF-8");
 
             Transport.send(message);
-            log.info("發送成功. title={}, to={}", title, String.join(",", sendTo));
+            log.info("發送成功. title={}, to={}", title, LogMasker.maskRecipients(sendTo));
         } catch (MessagingException mex) {
             throw new IllegalStateException("寄送 Mail 失敗: " + mex.getMessage(), mex);
         }
@@ -138,9 +140,9 @@ public class MailManager {
         }
 
         if (isLogEnabled) {
-            log.debug("Send email with attachment:\nTITLE:{}\nFROM:{}\nTO:{}\nCC:{}\nBCC:{}\nATTACHMENT:{}",
-                    title, from, String.join(",", sendTo), String.join(",", ccTo), String.join(",", bccTo),
-                    String.join(",", attachmentFilenames));
+            log.debug("準備寄送含附件 MAIL. title={}, from={}, to={}, cc={}, bcc={}, attachments={}",
+                    title, from, LogMasker.maskRecipients(sendTo), LogMasker.maskRecipients(ccTo),
+                    LogMasker.maskRecipients(bccTo), String.join(",", attachmentFilenames));
         }
 
         try {

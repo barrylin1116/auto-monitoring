@@ -1,5 +1,6 @@
 package com.twfhclife.autoreport.service.auth.credential;
 
+import com.twfhclife.autologging.LogMasker;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.twfhclife.autoreport.config.AuthProperties;
 import com.twfhclife.autoreport.exception.LoginBizException;
@@ -84,10 +85,10 @@ public class KeycloakAdminClient {
             return ResetResult.SUCCESS;
         } catch (HttpClientErrorException.BadRequest e) {
             String response = e.getResponseBodyAsString();
-            log.warn("[ForgotPassword] Keycloak 拒絕新密碼: {}", response);
+            log.warn("[ForgotPassword] Keycloak 拒絕新密碼: {}", LogMasker.summarize(response));
             return response.contains("invalidPasswordHistory") ? ResetResult.PASSWORD_HISTORY : ResetResult.POLICY_VIOLATION;
         } catch (HttpClientErrorException e) {
-            log.error("[ForgotPassword] Keycloak 重設密碼失敗 ({}): {}", e.getStatusCode(), e.getResponseBodyAsString());
+            log.error("[ForgotPassword] Keycloak 重設密碼失敗 ({}): {}", e.getStatusCode(), LogMasker.summarize(e.getResponseBodyAsString()));
             return ResetResult.FAILED;
         }
     }
@@ -161,7 +162,7 @@ public class KeycloakAdminClient {
             return new CachedToken(body.get("access_token").asText(),
                     System.currentTimeMillis() + expiresIn * 1000 - EXPIRY_MARGIN_MILLIS);
         } catch (HttpClientErrorException e) {
-            log.error("[ForgotPassword] Keycloak 管理帳號登入失敗 ({}): {}", e.getStatusCode(), e.getResponseBodyAsString());
+            log.error("[ForgotPassword] Keycloak 管理帳號登入失敗 ({}): {}", e.getStatusCode(), LogMasker.summarize(e.getResponseBodyAsString()));
             throw new LoginBizException(HttpStatus.SERVICE_UNAVAILABLE, "PASSWORD_RESET_UNAVAILABLE",
                     "認證系統管理帳號異常，請聯絡系統管理員");
         } catch (RestClientException | IllegalStateException e) {

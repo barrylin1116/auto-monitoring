@@ -43,8 +43,12 @@ public class MailOtpSender implements OtpSender {
     }
 
     @Override
-    public void send(User user, OtpMessage message) {
+    public boolean send(User user, OtpMessage message) {
+        if (!channelEnabled) {
+            return false;
+        }
         smsMailService.sendMail(authProperties.getMfa().getMailFrom(), List.of(user.getEmail().trim()), null, null,
                 message.mailSubject(), message.mailContent());
+        return true;
     }
 }

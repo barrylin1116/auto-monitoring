@@ -42,7 +42,15 @@ public class SmsOtpSender implements OtpSender {
     }
 
     @Override
-    public void send(User user, OtpMessage message) {
-        smsMailService.sendSms(List.of(user.getMobile().trim()), message.smsContent());
+    public boolean send(User user, OtpMessage message) {
+        if (!channelEnabled) {
+            return false;
+        }
+        // 4xx／5xx 由 RestTemplate 拋例外；這裡再擋其他非 2xx（例如 3xx）
+        int status = smsMailService.sendSms(List.of(user.getMobile().trim()), message.smsContent());
+        if (status < 200 || status >= 300) {
+            throw new IllegalStateException("簡訊 API 回應 HTTP " + status);
+        }
+        return true;
     }
 }

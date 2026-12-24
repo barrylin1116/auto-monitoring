@@ -1,5 +1,6 @@
 package com.twfhclife.autonotify.manager;
 
+import com.twfhclife.autologging.LogMasker;
 import com.twfhclife.autonotify.model.SmsJsonContentDto;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -103,12 +104,6 @@ public class SmsManager {
     }
 
     private static String summarize(String text) {
-        if (text == null) {
-            return "null";
-        }
-        String masked = text
-                .replaceAll("(?i)[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}", "****")
-                .replaceAll("\\d{6,}", "****");
-        return masked.length() <= 300 ? masked : masked.substring(0, 300) + "...";
+        return LogMasker.summarize(text);
     }
 }
