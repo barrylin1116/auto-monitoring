@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Button, Form, Input, InputRef, Typography } from 'antd';
 import { SafetyOutlined } from '@ant-design/icons';
-import { LoginError, MfaChallenge, OTP_CHANNEL_LABEL, ResendResult } from 'app/core/services/loginService';
+import { LoginError, MfaChallenge, otpChannelLabel, ResendResult } from 'app/core/services/loginService';
 import { notifyError, notifySuccess } from 'app/common/utils/notify';
 import { formatSeconds, useCountdown } from '../useCountdown';
 
@@ -115,7 +115,7 @@ const OtpForm: React.FC<OtpFormProps> = ({
     }
   };
 
-  const channelLabel = OTP_CHANNEL_LABEL[challenge.channel] ?? challenge.channel;
+  const channelLabel = otpChannelLabel(challenge.channel);
 
   return (
     <Form layout="vertical" requiredMark={false} onFinish={handleVerify}>

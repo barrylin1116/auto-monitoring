@@ -14,8 +14,11 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * MFA（OTP）流程：建立挑戰並發送驗證碼 → 使用者輸入驗證碼 → 驗證通過後回傳帳號，由呼叫端決定下一步
@@ -42,13 +45,13 @@ public class MfaService {
     /** 建立挑戰並發送驗證碼。同帳號同用途舊的挑戰會被作廢。 */
     public MfaChallenge start(MfaPurpose purpose, User user) {
         AuthProperties.Mfa mfa = authProperties.getMfa();
-        OtpSender sender = senderResolver.resolve(user);
+        List<OtpSender> senders = senderResolver.resolveAll(user);
         String otp = randomOtp(mfa.getOtpLength());
 
         String mfaToken = null;
         for (int i = 0; i < CREATE_RETRIES && mfaToken == null; i++) {
             String candidate = UUID.randomUUID().toString();
-            MfaChallengeStore.Stored stored = new MfaChallengeStore.Stored(user.getUserId(), sender.channel(),
+            MfaChallengeStore.Stored stored = new MfaChallengeStore.Stored(user.getUserId(), channels(senders),
                     hash(candidate, otp), System.currentTimeMillis(), 0, 0);
             if (challengeStore.create(purpose, candidate, stored, otpTtl())) {
                 mfaToken = candidate;
@@ -60,13 +63,14 @@ public class MfaService {
             throw new IllegalStateException("無法建立 MFA 挑戰");
         }
 
-        // 先存再送：發送失敗時作廢挑戰，避免留下使用者收不到驗證碼的挑戰
-        if (!send(purpose, sender, user, otp, mfaToken)) {
+        // 先存再送：全部管道都發送失敗時作廢挑戰，避免留下使用者收不到驗證碼的挑戰
+        List<OtpSender> sent = sendAll(purpose, senders, user, otp, mfaToken);
+        if (sent.isEmpty()) {
             challengeStore.delete(purpose, mfaToken);
             throw sendFailed();
         }
         log.info("{} 帳號 {} 已建立挑戰. mfaToken: {}", purpose.logTag(), user.getUserId(), mask(mfaToken));
-        return toChallenge(mfaToken, sender, user);
+        return toChallenge(mfaToken, sent, user);
     }
 
     /** 重新發送驗證碼（沿用同一個 mfaToken，間隔與次數檢查在 Redis 端原子完成）。 */
@@ -80,7 +84,7 @@ public class MfaService {
             challengeStore.delete(purpose, mfaToken);
             throw expired(purpose);
         }
-        OtpSender sender = senderResolver.resolve(user);
+        List<OtpSender> senders = senderResolver.resolveAll(user);
         String otp = randomOtp(mfa.getOtpLength());
 
         MfaChallengeStore.Reissue reissue = challengeStore.reissue(purpose, mfaToken, hash(mfaToken, otp),
@@ -104,10 +108,11 @@ public class MfaService {
         // 新驗證碼已生效；發送失敗時使用者可在間隔後再重送
         log.info("{} 帳號 {} 第 {} 次重新發送驗證碼. mfaToken: {}",
                 purpose.logTag(), user.getUserId(), reissue.resends(), mask(mfaToken));
-        if (!send(purpose, sender, user, otp, mfaToken)) {
+        List<OtpSender> sent = sendAll(purpose, senders, user, otp, mfaToken);
+        if (sent.isEmpty()) {
             throw sendFailed();
         }
-        return toChallenge(mfaToken, sender, user);
+        return toChallenge(mfaToken, sent, user);
     }
 
     /**
@@ -152,9 +157,32 @@ public class MfaService {
     }
 
     /**
-     * 發送驗證碼並記錄結果。「已交付」只代表 SMTP／簡訊平台收下請求，不代表使用者已收到。
+     * 同一組驗證碼發到每個管道，個別管道失敗不影響其他管道。
      *
-     * @return 是否可以讓使用者繼續輸入驗證碼（發送失敗為 false）
+     * @return 發送成功（或 log-otp 下未實際發送）的管道；全部失敗時為空
+     */
+    private List<OtpSender> sendAll(MfaPurpose purpose, List<OtpSender> senders, User user, String otp,
+                                    String mfaToken) {
+        List<OtpSender> sent = new ArrayList<>();
+        for (OtpSender sender : senders) {
+            if (send(purpose, sender, user, otp, mfaToken)) {
+                sent.add(sender);
+            }
+        }
+        if (!sent.isEmpty() && sent.size() < senders.size()) {
+            log.warn("{} 帳號 {} 部分管道發送失敗，成功：{}，應發送：{}. mfaToken: {}",
+                    purpose.logTag(), user.getUserId(), channels(sent), channels(senders), mask(mfaToken));
+        }
+        if (!sent.isEmpty() && authProperties.getMfa().isLogOtp()) {
+            log.info("{}[僅限開發環境] 帳號 {} 的驗證碼：{}", purpose.logTag(), user.getUserId(), otp);
+        }
+        return sent;
+    }
+
+    /**
+     * 透過單一管道發送驗證碼並記錄結果。「已交付」只代表 SMTP／簡訊平台收下請求，不代表使用者已收到。
+     *
+     * @return 此管道是否可以讓使用者收到（或在 log-otp 下取得）驗證碼（發送失敗為 false）
      */
     private boolean send(MfaPurpose purpose, OtpSender sender, User user, String otp, String mfaToken) {
         AuthProperties.Mfa mfa = authProperties.getMfa();
@@ -174,16 +202,19 @@ public class MfaService {
             log.warn("{} 帳號 {} 驗證碼未實際發送（{} 發送開關關閉，僅 log-otp），收件：{}. mfaToken: {}",
                     purpose.logTag(), user.getUserId(), sender.channel(), target, mask(mfaToken));
         }
-        if (mfa.isLogOtp()) {
-            log.info("{}[僅限開發環境] 帳號 {} 的驗證碼：{}", purpose.logTag(), user.getUserId(), otp);
-        }
         return true;
     }
 
-    private MfaChallenge toChallenge(String mfaToken, OtpSender sender, User user) {
+    /** channel、maskedTarget 以實際發送成功的管道組成，多個管道時用「,」／「、」串接（例如 sms,mail）。 */
+    private MfaChallenge toChallenge(String mfaToken, List<OtpSender> senders, User user) {
         AuthProperties.Mfa mfa = authProperties.getMfa();
-        return new MfaChallenge(mfaToken, sender.channel(), sender.maskedTarget(user),
+        String targets = senders.stream().map(sender -> sender.maskedTarget(user)).collect(Collectors.joining("、"));
+        return new MfaChallenge(mfaToken, channels(senders), targets,
                 mfa.getOtpTtlSeconds(), mfa.getResendIntervalSeconds());
+    }
+
+    private static String channels(List<OtpSender> senders) {
+        return senders.stream().map(OtpSender::channel).collect(Collectors.joining(","));
     }
 
     private Duration otpTtl() {
