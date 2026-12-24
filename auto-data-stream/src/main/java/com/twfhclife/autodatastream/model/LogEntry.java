@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -48,7 +49,7 @@ public class LogEntry {
 
     
     public void addMatchedRule(String rule) {
-        recordMatchedRule(rule, id == null ? List.of() : List.of(id));
+        recordMatchedRule(rule, StringUtils.isBlank(id) ? List.of() : List.of(id));
     }
 
     
@@ -56,7 +57,7 @@ public class LogEntry {
         List<String> logIds = new ArrayList<>();
         if (logs != null) {
             for (LogEntry le : logs) {
-                if (le != null && le.getId() != null) {
+                if (le != null && StringUtils.isNotBlank(le.getId())) {
                     logIds.add(le.getId());
                 }
             }
@@ -81,7 +82,7 @@ public class LogEntry {
      * systemPrefix 由 Java 側根據 bizName 計算並設定為 global（如 misf.operation.）。
      */
     public static String getAttr(Map<String, String> attributes, String prefix, String key) {
-        if (attributes == null || prefix == null) {
+        if (attributes == null || StringUtils.isEmpty(prefix)) {
             return null;
         }
         return attributes.get(prefix + key);

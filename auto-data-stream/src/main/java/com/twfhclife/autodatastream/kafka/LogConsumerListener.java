@@ -5,6 +5,7 @@ import com.twfhclife.autodatastream.converter.BizDocumentConverterRegistry;
 import com.twfhclife.autodatastream.handler.CommonLogRuleHandler;
 import com.twfhclife.autodatastream.model.LogEntry;
 import com.twfhclife.autodatastream.repository.OpenSearchLogWriter;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -59,7 +60,7 @@ public class LogConsumerListener {
 
     
     private void writeToOpenSearch(LogEntry entry) {
-        if (entry.getBizName() == null || entry.getBizName().isBlank()) {
+        if (StringUtils.isBlank(entry.getBizName())) {
             log.debug("Blank bizName, skip OpenSearch write");
             return;
         }

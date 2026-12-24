@@ -1,6 +1,7 @@
 package com.twfhclife.autodatastream.converter;
 
 import com.twfhclife.autodatastream.model.LogEntry;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
@@ -23,7 +24,7 @@ public class BizDocumentConverterRegistry {
 
     
     public Object convert(LogEntry entry) {
-        if (entry == null || entry.getBizName() == null) {
+        if (entry == null || StringUtils.isBlank(entry.getBizName())) {
             return entry;
         }
         BizDocumentConverter converter = convertersByBizName.get(entry.getBizName());

@@ -1,6 +1,7 @@
 package com.twfhclife.autodatastream.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,11 +38,11 @@ public class AccountService {
 
     
     public LockResult apply(String account, String status) {
-        if (account == null || account.isBlank()) {
+        if (StringUtils.isBlank(account)) {
             log.warn("Cannot update account status: blank account");
             return new LockResult(false, "blank account");
         }
-        if (lockUrl == null || lockUrl.isBlank()) {
+        if (StringUtils.isBlank(lockUrl)) {
             log.debug("Account status API url not configured, skip [{}] for account [{}]", status, account);
             return new LockResult(false, "account status API url not configured");
         }
@@ -55,7 +56,7 @@ public class AccountService {
                     .uri(URI.create(lockUrl))
                     .timeout(Duration.ofSeconds(10))
                     .header("Content-Type", "application/json");
-            if (accessToken != null && !accessToken.isBlank()) {
+            if (StringUtils.isNotBlank(accessToken)) {
                 requestBuilder.header("Authorization", "Bearer " + accessToken);
             }
             HttpRequest request = requestBuilder

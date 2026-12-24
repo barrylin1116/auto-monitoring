@@ -5,33 +5,34 @@ import com.twfhclife.autodatastream.service.TimeCheckerService;
 import function com.twfhclife.autodatastream.model.LogEntry.getAttr;
 
 global TimeCheckerService timeCheckerService;
+global com.twfhclife.autodatastream.service.RuleThresholdService ruleThresholdService;
 global String systemPrefix;
 
-// 同一帳號 10 分鐘內登入 5 次以上：以業務登入時間（{system}.login.login_time）為時間基準
+// 同一帳號於設定時間窗內登入次數達門檻（matchedRuleThreshold：TOO_FREQUENT_LOGINS_WINDOW_MINUTES、TOO_FREQUENT_LOGINS_COUNT）：以業務登入時間（{system}.login.login_time）為時間基準
 rule "TOO_FREQUENT_LOGINS"
     when
         $e : LogEntry( bizName != null, bizName.endsWith("LOGIN") )
         $m : String() from getAttr($e.attributes, systemPrefix, "account")
         $lt : String() from getAttr($e.attributes, systemPrefix, "login_time")
         $t : Long( this > 0 ) from timeCheckerService.toEpochMillis($lt)
-        $logs : java.util.List( size >= 5 ) from collect(
+        $logs : java.util.List( size >= ruleThresholdService.threshold("TOO_FREQUENT_LOGINS_COUNT") ) from collect(
             LogEntry( bizName == $e.bizName,
                       getAttr(attributes, systemPrefix, "account") == $m,
                       getAttr(attributes, systemPrefix, "login_time") != null,
                       timeCheckerService.toEpochMillis(getAttr(attributes, systemPrefix, "login_time")) <= $t,
-                      timeCheckerService.toEpochMillis(getAttr(attributes, systemPrefix, "login_time")) >= ($t - 600000) ) )
+                      timeCheckerService.toEpochMillis(getAttr(attributes, systemPrefix, "login_time")) >= ($t - ruleThresholdService.threshold("TOO_FREQUENT_LOGINS_WINDOW_MINUTES") * 60000L) ) )
     then
         $e.addMatchedRule( "TOO_FREQUENT_LOGINS", $logs );
 end
 
-// 同一帳號單日登入 20 次以上：以業務登入時間（{system}.login.login_time）的日期分組
+// 同一帳號單日登入次數達門檻（matchedRuleThreshold：TOO_MANY_DAILY_LOGINS_COUNT）：以業務登入時間（{system}.login.login_time）的日期分組
 rule "TOO_MANY_DAILY_LOGINS"
     when
         $e : LogEntry( bizName != null, bizName.endsWith("LOGIN") )
         $m : String() from getAttr($e.attributes, systemPrefix, "account")
         $d : String() from getAttr($e.attributes, systemPrefix, "login_time")
         $db : String( this != null ) from timeCheckerService.toDayKey($d)
-        $logs : java.util.List( size >= 20 ) from collect(
+        $logs : java.util.List( size >= ruleThresholdService.threshold("TOO_MANY_DAILY_LOGINS_COUNT") ) from collect(
             LogEntry( bizName == $e.bizName,
                       getAttr(attributes, systemPrefix, "account") == $m,
                       getAttr(attributes, systemPrefix, "login_time") != null,

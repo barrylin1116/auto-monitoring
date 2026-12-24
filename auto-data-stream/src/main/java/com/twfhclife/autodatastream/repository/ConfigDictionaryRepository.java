@@ -3,6 +3,7 @@ package com.twfhclife.autodatastream.repository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 import org.opensearch.client.Request;
 import org.opensearch.client.Response;
 import org.opensearch.client.ResponseException;
@@ -37,7 +38,7 @@ public class ConfigDictionaryRepository {
                 JsonNode source = hit.path("_source");
                 String code = source.path("code").asText(null);
                 String label = source.path("label").asText(null);
-                if (code != null) {
+                if (StringUtils.isNotBlank(code)) {
                     result.put(code, label);
                 }
             }

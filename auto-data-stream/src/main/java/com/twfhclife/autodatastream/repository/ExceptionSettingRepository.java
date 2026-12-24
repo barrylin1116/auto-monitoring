@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.twfhclife.autodatastream.model.ExceptionSetting;
 import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 import org.opensearch.client.Request;
 import org.opensearch.client.Response;
 import org.opensearch.client.RestClient;
@@ -42,7 +43,7 @@ public class ExceptionSettingRepository {
     private String buildIncrementalQuery(String updatedAt) throws IOException {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("size", 1000);
-        if (updatedAt != null && !updatedAt.isBlank()) {
+        if (StringUtils.isNotBlank(updatedAt)) {
             body.put("query", Map.of("range", Map.of("updatedAt", Map.of("gt", updatedAt))));
         }
         body.put("sort", List.of(Map.of("updatedAt", Map.of("order", "asc"))));

@@ -5,6 +5,7 @@ import com.twfhclife.autodatastream.repository.ConfigDictionaryRepository;
 import com.twfhclife.autonotify.service.SmsMailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.web.util.HtmlUtils;
 
@@ -46,9 +47,9 @@ public class ExceptionNotifyService {
         List<String> smsTo = resolveRecipients(dictionary, "smsSender", event.getSystemType());
 
         try {
-            if (subject == null || subject.isBlank()) {
+            if (StringUtils.isBlank(subject)) {
                 log.info("未設定 mailSubject，不寄送 Mail. from={}, to={}", mailFrom, mailTo);
-            } else if (mailTemplate == null || mailTemplate.isBlank()) {
+            } else if (StringUtils.isBlank(mailTemplate)) {
                 log.info("未設定 mailTemplate，不寄送 Mail. from={}, to={}, subject={}",
                         mailFrom, mailTo, subject);
             } else {
@@ -58,7 +59,7 @@ public class ExceptionNotifyService {
                 smsMailService.sendMail(mailFrom, mailTo, null, null, subject, mailContent);
             }
 
-            if (smsTemplate == null || smsTemplate.isBlank()) {
+            if (StringUtils.isBlank(smsTemplate)) {
                 log.info("未設定 smsTemplate，不發送 SMS. to={}", smsTo);
             } else {
                 String smsContent = render(smsTemplate,
@@ -87,11 +88,11 @@ public class ExceptionNotifyService {
 
     private static String labelOf(Map<String, Map<String, String>> groups, String type,
                                   String code, boolean htmlEscape) {
-        if (code == null || code.isBlank()) {
+        if (StringUtils.isBlank(code)) {
             return "";
         }
         String label = groups.getOrDefault(type, Map.of()).get(code);
-        if (label == null || label.isBlank()) {
+        if (StringUtils.isBlank(label)) {
             label = code;
         }
         return text(label, htmlEscape);
@@ -103,7 +104,7 @@ public class ExceptionNotifyService {
      */
     private static List<String> resolveRecipients(Map<String, String> dictionary, String baseCode,
                                                   String systemType) {
-        if (systemType != null && !systemType.isBlank()) {
+        if (StringUtils.isNotBlank(systemType)) {
             String code = baseCode + "_" + systemType.trim().toUpperCase();
             List<String> recipients = resolveRecipients(dictionary, code);
             if (!recipients.isEmpty()) {
@@ -116,12 +117,12 @@ public class ExceptionNotifyService {
 
     private static List<String> resolveRecipients(Map<String, String> dictionary, String code) {
         String value = dictionary.get(code);
-        if (value == null || value.isBlank()) {
+        if (StringUtils.isBlank(value)) {
             return List.of();
         }
         List<String> recipients = new ArrayList<>();
         for (String part : value.split(",")) {
-            if (!part.isBlank()) {
+            if (StringUtils.isNotBlank(part)) {
                 recipients.add(part.trim());
             }
         }
@@ -130,14 +131,14 @@ public class ExceptionNotifyService {
 
     private static String resolveMailFrom(Map<String, String> dictionary) {
         String value = dictionary.get("mailFrom");
-        if (value == null || value.isBlank()) {
+        if (StringUtils.isBlank(value)) {
             value = dictionary.get("mailSender");
         }
-        if (value == null || value.isBlank()) {
+        if (StringUtils.isBlank(value)) {
             return null;
         }
         for (String part : value.split(",")) {
-            if (!part.isBlank()) {
+            if (StringUtils.isNotBlank(part)) {
                 return part.trim();
             }
         }
@@ -171,7 +172,7 @@ public class ExceptionNotifyService {
         vars.put("description", text(event.getDescription(), htmlEscape));
         vars.put("detailDescription", text(event.getDetailDescription(), htmlEscape));
         vars.put("autoProcess", autoProcessText(actionName, autoProcessed));
-        vars.put("autoClose", "CLOSED".equals(event.getStatus()) ? "是" : "否");
+        vars.put("autoClose", StringUtils.equals("CLOSED", event.getStatus()) ? "是" : "否");
         vars.put("eventInfo", eventInfo(event, actionName, htmlEscape));
         return vars;
     }
@@ -183,12 +184,12 @@ public class ExceptionNotifyService {
         StringBuilder sb = new StringBuilder();
         sb.append("自監控系統").append(action)
                 .append("帳號：")
-                .append(account.isBlank() ? "未知" : account);
+                .append(StringUtils.isBlank(account) ? "未知" : account);
         return sb.toString();
     }
 
     private static String actionText(String actionName) {
-        if (actionName == null || actionName.isBlank()) {
+        if (StringUtils.isBlank(actionName)) {
             return "事件觸發";
         }
         return switch (actionName.trim().toUpperCase()) {
@@ -199,7 +200,7 @@ public class ExceptionNotifyService {
     }
 
     private static String autoProcessText(String actionName, boolean autoProcessed) {
-        if (!autoProcessed || actionName == null || actionName.isBlank()) {
+        if (!autoProcessed || StringUtils.isBlank(actionName)) {
             return "無";
         }
         return switch (actionName.trim().toUpperCase()) {
@@ -217,7 +218,7 @@ public class ExceptionNotifyService {
     }
 
     private static String text(String value, boolean htmlEscape) {
-        if (value == null) {
+        if (StringUtils.isEmpty(value)) {
             return "";
         }
         return htmlEscape ? HtmlUtils.htmlEscape(value) : value;
