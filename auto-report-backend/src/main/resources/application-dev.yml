@@ -74,6 +74,11 @@ app:
       realm: ${KEYCLOAK_REALM:elife_jdzq}
       client-id: ${KEYCLOAK_CLIENT_ID:eservice_jd}
       client-secret: ${KEYCLOAK_CLIENT_SECRET:}
+      # 忘記密碼重設密碼用（Keycloak Admin API），同 MISAPI keycloak.admin-*
+      admin-realm: ${KEYCLOAK_ADMIN_REALM:master}
+      admin-client-id: ${KEYCLOAK_ADMIN_CLIENT_ID:admin-cli}
+      admin-username: ${KEYCLOAK_ADMIN_USERNAME:}
+      admin-password: ${KEYCLOAK_ADMIN_PASSWORD:}
     login-fail:
       url: ${LOGIN_FAIL_URL:http://localhost:8083/eservice_api/MIS/updateLoginStatus}
       access-token: ${LOGIN_FAIL_ACCESS_TOKEN:2fbae02d-ef4c-31fd-ad64-be176fa7d4f9}
@@ -93,6 +98,14 @@ app:
       max-resends: ${APP_MFA_MAX_RESENDS:3}
       log-otp: ${APP_MFA_LOG_OTP:true}
       mail-from: ${APP_MFA_MAIL_FROM:}
+    password-reset:
+      ticket-ttl-seconds: ${APP_PASSWORD_RESET_TICKET_TTL_SECONDS:600}
+      min-length: ${APP_PASSWORD_MIN_LENGTH:8}
+      unlocked-status: ${APP_PASSWORD_RESET_UNLOCKED_STATUS:Enabled}
+      # AES_PASSWORD 的 AES/CBC key、iv。MISAPI 呼叫 AESUtil.encrypt(pwd, aesIV, aesKey) 時參數對調，
+      # 要產生相同密文：aes-key 填 MISAPI 的 aesIV、aes-iv 填 MISAPI 的 aesKey
+      aes-key: ${APP_PASSWORD_AES_KEY:}
+      aes-iv: ${APP_PASSWORD_AES_IV:}
   sms-mail:
     mail:
       enabled: ${MAIL_ENABLED:false}
