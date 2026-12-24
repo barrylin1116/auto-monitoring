@@ -7,8 +7,9 @@ export type OtpChannel = 'sms' | 'mail';
 
 export interface MfaChallenge {
   mfaToken: string;
-  channel: OtpChannel;
-  /** 遮罩後的手機／Email */
+  /** 發送管道；同時發送多個管道時以「,」串接，例如 sms,mail */
+  channel: string;
+  /** 遮罩後的手機／Email；多個管道時以「、」串接 */
   maskedTarget: string;
   /** 驗證碼有效秒數 */
   otpExpiresIn: number;
@@ -48,6 +49,15 @@ export const OTP_CHANNEL_LABEL: Record<OtpChannel, string> = {
   sms: '簡訊',
   mail: 'Email'
 };
+
+/** 把 channel（可能是 sms,mail）轉成顯示文字，例如「簡訊、Email」 */
+export const otpChannelLabel = (channel: string): string =>
+  channel
+    .split(',')
+    .map((c) => c.trim())
+    .filter(Boolean)
+    .map((c) => OTP_CHANNEL_LABEL[c as OtpChannel] ?? c)
+    .join('、');
 
 const toLoginResult = (data: LoginApiResponse, fallbackUsername: string): LoginResult => {
   if (data.mfaRequired && data.mfa) {

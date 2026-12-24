@@ -93,7 +93,7 @@ public class AuthProperties {
         /** 是否啟用 MFA；關閉時帳密通過即發 JWT。 */
         private boolean enabled = true;
 
-        /** 發送管道優先順序，取第一個帳號可用的管道（sms、mail）。 */
+        /** 發送管道（sms、mail）。驗證碼同時發到帳號所有可用的管道，順序決定顯示順序。 */
         private List<String> channels = new ArrayList<>(List.of("sms", "mail"));
 
         private int otpLength = 6;

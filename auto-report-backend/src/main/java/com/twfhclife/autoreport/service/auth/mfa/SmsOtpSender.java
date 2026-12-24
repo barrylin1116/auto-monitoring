@@ -37,6 +37,11 @@ public class SmsOtpSender implements OtpSender {
     }
 
     @Override
+    public boolean deliverable() {
+        return channelEnabled;
+    }
+
+    @Override
     public String maskedTarget(User user) {
         return OtpTemplates.maskMobile(user.getMobile());
     }

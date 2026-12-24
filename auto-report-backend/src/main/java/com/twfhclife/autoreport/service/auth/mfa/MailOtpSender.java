@@ -38,6 +38,11 @@ public class MailOtpSender implements OtpSender {
     }
 
     @Override
+    public boolean deliverable() {
+        return channelEnabled;
+    }
+
+    @Override
     public String maskedTarget(User user) {
         return OtpTemplates.maskEmail(user.getEmail());
     }
