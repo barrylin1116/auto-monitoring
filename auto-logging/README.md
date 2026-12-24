@@ -30,18 +30,45 @@ auto-monitoring 共用的 log 模組（jar，不是獨立服務）。auto-collec
 |---|---|---|
 | `APP_LOGGING_FORMAT`（`app.logging.format`） | `text` | 檔案的格式：`text` 或 `json`，只能小寫。值不對時服務會啟動失敗 |
 | `LOG_HOME` | `logs` | log 目錄 |
+| `LOG_FILE_NAME` | `spring.application.name` | 檔名（不含副檔名），封存檔也用這個名字 |
 | `LOG_MAX_HISTORY` | `30` | 封存保留天數 |
 | `LOG_TOTAL_SIZE_CAP` | `2GB` | 封存總容量上限 |
 | `LOG_CONSOLE_THRESHOLD` | `TRACE` | console 輸出的最低等級；設成 `OFF` 就關閉 console。auto-data-stream 的 prod 預設是 `OFF` |
+| `LOG_ROOT_LEVEL` | `INFO` | root logger 等級。yml 的 `logging.level.root` 會再蓋過它 |
+| `LOG_TEXT_PATTERN` | 見 `logback-base.xml` 的 `LOG_TEXT_PATTERN_DEFAULT` | console 與文字檔共用的 pattern。JSON 檔不受影響 |
 | `app.logging.trace-filter.enabled` | `true` | 是否註冊 `TraceIdFilter` |
+
+### 各服務用不同的值
+
+在服務自己的 `logback-spring.xml` 裡、include **之前**定義同名的 `<property>`。package 的 level 則在 include **之後**加 `<logger>`：
+
+```xml
+<configuration>
+    <!-- 寫死：環境變數改不動 -->
+    <property name="LOG_FILE_NAME" value="data-stream"/>
+    <!-- 給服務自己的預設值，部署時仍可用環境變數覆寫 -->
+    <property name="LOG_ROOT_LEVEL" value="${LOG_ROOT_LEVEL:-WARN}"/>
+    <property name="LOG_TEXT_PATTERN" value="%d{HH:mm:ss.SSS} %-5level [%X{traceId:-}] %logger{20} - %m%n"/>
+
+    <include resource="com/twfhclife/autologging/logback-base.xml"/>
+
+    <logger name="org.apache.kafka" level="WARN"/>
+</configuration>
+```
+
+level 的優先順序（高 → 低）：yml `logging.level.*` → 服務 xml 的 `<logger>` / `LOG_ROOT_LEVEL` → 共用預設 `INFO`。
+
+同一台主機跑多個服務時，不要用全域環境變數設 `LOG_FILE_NAME`，否則多個服務會寫進同一個檔案。
+
+### 輸出格式
 
 console 一律用文字格式。檔案依 `APP_LOGGING_FORMAT` 決定：
 
-- text：`${LOG_HOME}/<服務名>.log`
+- text：`${LOG_HOME}/${LOG_FILE_NAME}.log`
   ```
   2026-12-24 14:38:54.959  INFO [auto-report-backend] [3f2a...] [http-nio-8881-exec-1] c.t.a.service.auth.mfa.MfaService : ...
   ```
-- json：`${LOG_HOME}/<服務名>.json`，一行一筆
+- json：`${LOG_HOME}/${LOG_FILE_NAME}.json`，一行一筆
   ```json
   {"@timestamp":"2026-12-24T14:39:55.941+08:00","message":"...","logger_name":"...","thread_name":"main","level":"INFO","traceId":"abc12345","bizName":"MISF_LOGIN","service":"auto-data-stream","env":"uat"}
   ```

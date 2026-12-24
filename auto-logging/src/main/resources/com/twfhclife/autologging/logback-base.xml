@@ -9,9 +9,15 @@
   可調整項目（環境變數 / -D 系統屬性 / Spring 屬性，不需改程式）：
     APP_LOGGING_FORMAT (app.logging.format)  檔案格式：text（預設）或 json（小寫）
     LOG_HOME                                  log 目錄，預設 ./logs
+    LOG_FILE_NAME                             檔名（不含副檔名），預設 spring.application.name
     LOG_MAX_HISTORY                           保留天數，預設 30
     LOG_TOTAL_SIZE_CAP                        封存總上限，預設 2GB
     LOG_CONSOLE_THRESHOLD                     console 最低等級，預設 TRACE；設 OFF 關閉 console
+    LOG_ROOT_LEVEL                            root logger 等級，預設 INFO（yml 的 logging.level.root 會再覆寫它）
+    LOG_TEXT_PATTERN                          文字格式 pattern（console 與 text 檔共用），預設見 LOG_TEXT_PATTERN_DEFAULT
+
+  各服務要用不同值時，在自己的 logback-spring.xml 裡、include 之前先定義同名 <property>；
+  環境變數 / -D 的優先順序低於服務 xml 裡定義的值。同一台主機跑多個服務時，LOG_FILE_NAME 不要用環境變數全域設定。
 -->
 <included>
     <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
@@ -21,13 +27,19 @@
     <springProperty scope="local" name="logFormat" source="app.logging.format" defaultValue="text"/>
 
     <property name="LOG_HOME" value="${LOG_HOME:-logs}"/>
+    <property name="LOG_FILE_NAME" value="${LOG_FILE_NAME:-${appName}}"/>
     <property name="LOG_MAX_HISTORY" value="${LOG_MAX_HISTORY:-30}"/>
     <property name="LOG_TOTAL_SIZE_CAP" value="${LOG_TOTAL_SIZE_CAP:-2GB}"/>
     <property name="LOG_CONSOLE_THRESHOLD" value="${LOG_CONSOLE_THRESHOLD:-TRACE}"/>
+    <property name="LOG_ROOT_LEVEL" value="${LOG_ROOT_LEVEL:-INFO}"/>
 
-    <!-- 文字格式：時間 等級 [服務] [traceId] [執行緒] logger : 訊息 -->
-    <property name="LOG_TEXT_PATTERN"
+    <!--
+      文字格式：時間 等級 [服務] [traceId] [執行緒] logger : 訊息
+      pattern 內含 }，不能直接寫成 ${LOG_TEXT_PATTERN:-...} 的預設值，所以先另外定義 LOG_TEXT_PATTERN_DEFAULT
+    -->
+    <property name="LOG_TEXT_PATTERN_DEFAULT"
               value="%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [${appName}] [%X{traceId:-}] [%-20.20thread] %-40.40logger{39} : %m%n${LOG_EXCEPTION_CONVERSION_WORD:-%wEx}"/>
+    <property name="LOG_TEXT_PATTERN" value="${LOG_TEXT_PATTERN:-${LOG_TEXT_PATTERN_DEFAULT}}"/>
 
     <!-- console 一律用文字格式（給人看）；檔案依 logFormat 選擇 text 或 json -->
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
@@ -42,7 +54,7 @@
 
     <include resource="com/twfhclife/autologging/logback-file-${logFormat}.xml"/>
 
-    <root level="INFO">
+    <root level="${LOG_ROOT_LEVEL}">
         <appender-ref ref="CONSOLE"/>
         <appender-ref ref="FILE"/>
     </root>
