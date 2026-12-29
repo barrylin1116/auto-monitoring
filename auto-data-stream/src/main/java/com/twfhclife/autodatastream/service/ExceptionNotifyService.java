@@ -36,6 +36,10 @@ public class ExceptionNotifyService {
     private final SmsMailService smsMailService;
     private final ConfigDictionaryRepository configDictionaryRepository;
 
+    /**
+     * @param actionName    自動處理動作（NONE／LOCK／DISABLE）
+     * @param autoProcessed 帳號狀態 API 是否實際成功；動作不是 NONE 但為 false 時，通知顯示 API 異常、請手動處理
+     */
     public void notifyAutoProcessed(ExceptionEvent event, String actionName, boolean autoProcessed) {
         Map<String, Map<String, String>> groups = dictionaryGroups();
         Map<String, String> dictionary = groups.getOrDefault(NOTIFY_MSG_TYPE, Map.of());
@@ -179,19 +183,29 @@ public class ExceptionNotifyService {
         vars.put("detailDescription", text(event.getDetailDescription(), htmlEscape));
         vars.put("autoProcess", autoProcessText(actionName, autoProcessed));
         vars.put("autoClose", StringUtils.equals("CLOSED", event.getStatus()) ? "是" : "否");
-        vars.put("eventInfo", eventInfo(event, actionName, htmlEscape));
+        vars.put("eventInfo", eventInfo(event, actionName, autoProcessed, htmlEscape));
         return vars;
     }
 
-    private static String eventInfo(ExceptionEvent event, String actionName, boolean htmlEscape) {
+    private static String eventInfo(ExceptionEvent event, String actionName, boolean autoProcessed,
+                                    boolean htmlEscape) {
         String account = text(event.getAccount(), htmlEscape);
+        String accountText = StringUtils.isBlank(account) ? "未知" : account;
         String action = actionText(actionName);
+        if (isAccountAction(actionName) && !autoProcessed) {
+            return "自監控系統帳號" + action + "API異常，請手動" + action + "帳號：" + accountText;
+        }
+        return "自監控系統" + action + "帳號：" + accountText;
+    }
 
-        StringBuilder sb = new StringBuilder();
-        sb.append("自監控系統").append(action)
-                .append("帳號：")
-                .append(StringUtils.isBlank(account) ? "未知" : account);
-        return sb.toString();
+    private static boolean isAccountAction(String actionName) {
+        if (StringUtils.isBlank(actionName)) {
+            return false;
+        }
+        return switch (actionName.trim().toUpperCase()) {
+            case "LOCK", "LOCK_ACCOUNT", "DISABLE", "DISABLE_ACCOUNT" -> true;
+            default -> false;
+        };
     }
 
     private static String actionText(String actionName) {
@@ -206,14 +220,13 @@ public class ExceptionNotifyService {
     }
 
     private static String autoProcessText(String actionName, boolean autoProcessed) {
-        if (!autoProcessed || StringUtils.isBlank(actionName)) {
+        if (!isAccountAction(actionName)) {
             return "無";
         }
-        return switch (actionName.trim().toUpperCase()) {
-            case "LOCK", "LOCK_ACCOUNT" -> "鎖定帳號";
-            case "DISABLE", "DISABLE_ACCOUNT" -> "停用帳號";
-            default -> "無";
-        };
+        String action = actionText(actionName);
+        return autoProcessed
+                ? action + "帳號"
+                : "帳號" + action + "API異常，請手動" + action;
     }
 
     private static String formatTime(long epochMillis) {

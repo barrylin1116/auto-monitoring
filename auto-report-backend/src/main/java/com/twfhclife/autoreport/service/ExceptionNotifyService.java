@@ -35,7 +35,11 @@ public class ExceptionNotifyService {
     private final SmsMailService smsMailService;
     private final ConfigDictionaryService configDictionaryService;
 
-    public void notifyProcessed(ExceptionEvent event, String autoProcessed) {
+    /**
+     * @param autoProcessed  處理方式（LOCK_ACCOUNT／DISABLE_ACCOUNT／ENABLE_ACCOUNT／其他）
+     * @param accountApplied 帳號狀態 API 是否實際成功；帳號動作失敗時，通知顯示 API 異常、請手動處理
+     */
+    public void notifyProcessed(ExceptionEvent event, String autoProcessed, boolean accountApplied) {
         Map<String, List<ConfigDictionary>> groups = dictionaryGroups();
         Map<String, String> dictionary = valuesOf(groups, NOTIFY_MSG_TYPE);
 
@@ -54,7 +58,7 @@ public class ExceptionNotifyService {
                 log.info("未設定 mailTemplate，不寄送 Mail. eventNo={}, from={}, to={}, subject={}",
                         event.getEventNo(), mailFrom, LogMasker.maskRecipients(mailTo), subject);
             } else {
-                String mailContent = render(mailTemplate, variables(event, autoProcessed, true, groups));
+                String mailContent = render(mailTemplate, variables(event, autoProcessed, accountApplied, true, groups));
                 // 內容含帳號等事件明細，只在 DEBUG 輸出摘要
                 log.info("寄送異常通知 Mail. eventNo={}, from={}, to={}, subject={}",
                         event.getEventNo(), mailFrom, LogMasker.maskRecipients(mailTo), subject);
@@ -65,7 +69,7 @@ public class ExceptionNotifyService {
             if (smsTemplate == null || smsTemplate.isBlank()) {
                 log.info("未設定 smsTemplate，不發送 SMS. eventNo={}, to={}", event.getEventNo(), LogMasker.maskRecipients(smsTo));
             } else {
-                String smsContent = render(smsTemplate, variables(event, autoProcessed, false, groups));
+                String smsContent = render(smsTemplate, variables(event, autoProcessed, accountApplied, false, groups));
                 log.info("發送異常通知 SMS. eventNo={}, to={}", event.getEventNo(), LogMasker.maskRecipients(smsTo));
                 log.debug("異常通知 SMS 內容摘要. eventNo={}, content={}", event.getEventNo(), LogMasker.summarize(smsContent));
                 smsMailService.sendSms(smsTo, smsContent);
@@ -163,7 +167,7 @@ public class ExceptionNotifyService {
     }
 
     private static Map<String, String> variables(ExceptionEvent event, String actionName,
-                                                 boolean htmlEscape,
+                                                 boolean accountApplied, boolean htmlEscape,
                                                  Map<String, List<ConfigDictionary>> groups) {
         Map<String, String> vars = new HashMap<>();
         vars.put("eventNo", text(event.getEventNo(), htmlEscape));
@@ -180,21 +184,21 @@ public class ExceptionNotifyService {
         vars.put("status", labelOf(groups, DICT_EVENT_STATUS, event.getStatus(), htmlEscape));
         vars.put("description", text(event.getDescription(), htmlEscape));
         vars.put("detailDescription", text(event.getDetailDescription(), htmlEscape));
-        vars.put("autoProcess", autoProcessText(actionName));
+        vars.put("autoProcess", autoProcessText(actionName, accountApplied));
         vars.put("autoClose", "CLOSED".equals(event.getStatus()) ? "是" : "否");
-        vars.put("eventInfo", eventInfo(event, actionName, htmlEscape));
+        vars.put("eventInfo", eventInfo(event, actionName, accountApplied, htmlEscape));
         return vars;
     }
 
-    private static String eventInfo(ExceptionEvent event, String actionName, boolean htmlEscape) {
+    private static String eventInfo(ExceptionEvent event, String actionName, boolean accountApplied,
+                                    boolean htmlEscape) {
         String account = text(event.getAccount(), htmlEscape);
+        String accountText = account.isBlank() ? "未知" : account;
         String action = actionText(actionName);
-
-        StringBuilder sb = new StringBuilder();
-        sb.append("自監控系統").append(action)
-                .append("帳號：")
-                .append(account.isBlank() ? "未知" : account);
-        return sb.toString();
+        if (isAccountAction(actionName) && !accountApplied) {
+            return "自監控系統帳號" + action + "API異常，請手動" + action + "帳號：" + accountText;
+        }
+        return "自監控系統" + action + "帳號：" + accountText;
     }
 
     private static String actionText(String actionName) {
@@ -209,16 +213,28 @@ public class ExceptionNotifyService {
         };
     }
 
-    private static String autoProcessText(String actionName) {
+    private static boolean isAccountAction(String actionName) {
         if (actionName == null || actionName.isBlank()) {
-            return "無";
+            return false;
         }
         return switch (actionName.trim().toUpperCase()) {
-            case "LOCK", "LOCK_ACCOUNT" -> "鎖定帳號";
-            case "DISABLE", "DISABLE_ACCOUNT" -> "停用帳號";
-            case "ENABLE_ACCOUNT" -> "啟用帳號";
-            default -> "無";
+            case "LOCK", "LOCK_ACCOUNT", "DISABLE", "DISABLE_ACCOUNT", "ENABLE_ACCOUNT" -> true;
+            default -> false;
         };
+    }
+
+    private static String autoProcessText(String actionName, boolean accountApplied) {
+        if (!isAccountAction(actionName)) {
+            return "無";
+        }
+        String action = switch (actionName.trim().toUpperCase()) {
+            case "LOCK", "LOCK_ACCOUNT" -> "鎖定";
+            case "DISABLE", "DISABLE_ACCOUNT" -> "停用";
+            default -> "啟用";
+        };
+        return accountApplied
+                ? action + "帳號"
+                : "帳號" + action + "API異常，請手動" + action;
     }
 
     private static String formatTime(Long epochMillis) {

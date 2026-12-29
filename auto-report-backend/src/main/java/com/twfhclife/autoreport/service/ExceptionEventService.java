@@ -184,47 +184,54 @@ public class ExceptionEventService {
         String accountStatus = resolveAccountStatus(processMethod);
         String account = event.getAccount();
 
+        // 無帳號動作（觀察、其他）時視為成功；有帳號動作時以 API 實際結果決定通知文字
+        boolean accountApplied = true;
         if (isEnableAccount(processMethod)) {
-            enableAccount(account);
+            accountApplied = enableAccount(account);
         } else if (accountStatus != null) {
             if (account == null || account.isBlank()) {
                 log.warn("手動處理 {} 未帶帳號，略過帳號狀態 API", processMethod);
+                accountApplied = false;
             } else if (!accountStatusService.apply(account, accountStatus)) {
                 log.warn("手動處理 {} 呼叫帳號狀態 API 失敗，account={}，不影響事件更新", processMethod, account);
+                accountApplied = false;
             }
         }
 
-        notifyService.notifyProcessed(event, processMethod);
+        notifyService.notifyProcessed(event, processMethod, accountApplied);
     }
 
     /**
      * 啟用帳號：STATUS 改回啟用值、LOGIN_FAIL_COUNT 歸零，透過 updateLoginStatus 回寫（User 是唯讀 view，同忘記密碼解鎖）。
      * 失敗只記 log，不影響事件更新。
+     *
+     * @return 是否回寫成功
      */
-    private void enableAccount(String account) {
+    private boolean enableAccount(String account) {
         if (account == null || account.isBlank()) {
             log.warn("手動處理 {} 未帶帳號，略過啟用帳號", PROCESS_ENABLE_ACCOUNT);
-            return;
+            return false;
         }
         User user;
         try {
             user = userRepository.getUserByAccount(account);
         } catch (Exception e) {
             log.warn("手動處理 {} 查詢帳號失敗，account={}，不影響事件更新", PROCESS_ENABLE_ACCOUNT, account, e);
-            return;
+            return false;
         }
         if (user == null) {
             log.warn("手動處理 {} 查無帳號，account={}，不影響事件更新", PROCESS_ENABLE_ACCOUNT, account);
-            return;
+            return false;
         }
         String enabledStatus = authProperties.getPasswordReset().getUnlockedStatus();
         user.setStatus(enabledStatus);
         user.setLoginFailCount(0);
         if (loginStatusService.update(user)) {
             log.info("手動處理 {} 已啟用帳號並重置錯誤次數，account={}，status={}", PROCESS_ENABLE_ACCOUNT, account, enabledStatus);
-        } else {
-            log.warn("手動處理 {} 回寫帳號狀態失敗，account={}，不影響事件更新", PROCESS_ENABLE_ACCOUNT, account);
+            return true;
         }
+        log.warn("手動處理 {} 回寫帳號狀態失敗，account={}，不影響事件更新", PROCESS_ENABLE_ACCOUNT, account);
+        return false;
     }
 
     private static boolean isEnableAccount(String processMethod) {

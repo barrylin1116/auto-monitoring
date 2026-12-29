@@ -114,8 +114,11 @@ public class CommonLogRuleHandler {
                     log.warn("autoProcess [{}] ({}) is fail, status change to pending.", account, action);
                 }
             }
-            ExceptionEvent event = writeExceptionEvent(entry, setting, account, rule);
-            notifyService.notifyAutoProcessed(event, action.name(), action != AutoProcessAction.NONE);
+            // 自動處理 API 失敗時需人工處理，事件維持 PENDING，不依 autoClose 結案
+            boolean needManual = action != AutoProcessAction.NONE && !processed;
+            ExceptionEvent event = writeExceptionEvent(entry, setting, account, rule, needManual);
+            // 傳實際 API 結果：失敗時通知改顯示「API 異常，請手動處理」，不再顯示已停用／鎖定
+            notifyService.notifyAutoProcessed(event, action.name(), processed);
         }
     }
 
@@ -271,11 +274,11 @@ public class CommonLogRuleHandler {
 
     
     private ExceptionEvent writeExceptionEvent(LogEntry entry, ExceptionSetting setting, String account,
-                                               String rule) {
+                                               String rule, boolean needManual) {
         long occurredAt = entry.getTimeMillis() > 0 ? entry.getTimeMillis() : System.currentTimeMillis();
         long now = System.currentTimeMillis();
         String sourceIp = extractSourceIp(entry);
-        boolean autoClose = isAutoClose(setting);
+        boolean autoClose = isAutoClose(setting) && !needManual;
         String risk = riskLevel(setting);
 
         ExceptionEvent event = new ExceptionEvent();
