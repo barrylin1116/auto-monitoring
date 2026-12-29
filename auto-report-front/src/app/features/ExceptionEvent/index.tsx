@@ -90,6 +90,7 @@ const PROCESS_METHOD_OPTIONS = [
   { value: 'OBSERVE', label: '觀察' },
   { value: 'LOCK_ACCOUNT', label: '鎖定帳號' },
   { value: 'DISABLE_ACCOUNT', label: '停用帳號' },
+  { value: 'ENABLE_ACCOUNT', label: '啟用帳號' },
   { value: 'OTHER', label: '其他' }
 ];
 const PROCESS_METHOD_LABELS: Record<string, string> = Object.fromEntries(

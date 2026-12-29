@@ -1,10 +1,13 @@
 package com.twfhclife.autoreport.service;
 
+import com.twfhclife.autoreport.config.AuthProperties;
+import com.twfhclife.autoreport.entity.primary.User;
 import com.twfhclife.autoreport.model.ExceptionEvent;
 import com.twfhclife.autoreport.model.ExceptionAttachment;
 import com.twfhclife.autoreport.model.ExceptionProcessRecord;
 import com.twfhclife.autoreport.model.ExceptionEventUpdateRequest;
 import com.twfhclife.autoreport.model.PageResult;
+import com.twfhclife.autoreport.repository.jpa.primary.UserRepository;
 import com.twfhclife.autoreport.repository.opensearch.BizLogRepository;
 import com.twfhclife.autoreport.repository.opensearch.ExceptionAttachmentRepository;
 import com.twfhclife.autoreport.repository.opensearch.ExceptionEventRepository;
@@ -32,6 +35,7 @@ public class ExceptionEventService {
     private static final String ACTION_SAVE = "SAVE";
     private static final String ACTION_CLOSE = "CLOSE";
     private static final String STATUS_CLOSED = "CLOSED";
+    private static final String PROCESS_ENABLE_ACCOUNT = "ENABLE_ACCOUNT";
 
     
     private static final long MAX_ATTACHMENT_SIZE = 10L * 1024 * 1024;
@@ -45,6 +49,9 @@ public class ExceptionEventService {
     private final BizLogRepository bizLogRepository;
     private final AccountStatusService accountStatusService;
     private final ExceptionNotifyService notifyService;
+    private final UserRepository userRepository;
+    private final LoginFailNotifyService loginStatusService;
+    private final AuthProperties authProperties;
 
     
     public List<Map<String, Object>> findRelatedLogs(String id) throws IOException {
@@ -176,7 +183,9 @@ public class ExceptionEventService {
         String accountStatus = resolveAccountStatus(processMethod);
         String account = event.getAccount();
 
-        if (accountStatus != null) {
+        if (isEnableAccount(processMethod)) {
+            enableAccount(account);
+        } else if (accountStatus != null) {
             if (account == null || account.isBlank()) {
                 log.warn("手動處理 {} 未帶帳號，略過帳號狀態 API", processMethod);
             } else if (!accountStatusService.apply(account, accountStatus)) {
@@ -185,6 +194,40 @@ public class ExceptionEventService {
         }
 
         notifyService.notifyProcessed(event, processMethod);
+    }
+
+    /**
+     * 啟用帳號：STATUS 改回啟用值、LOGIN_FAIL_COUNT 歸零，透過 updateLoginStatus 回寫（User 是唯讀 view，同忘記密碼解鎖）。
+     * 失敗只記 log，不影響事件更新。
+     */
+    private void enableAccount(String account) {
+        if (account == null || account.isBlank()) {
+            log.warn("手動處理 {} 未帶帳號，略過啟用帳號", PROCESS_ENABLE_ACCOUNT);
+            return;
+        }
+        User user;
+        try {
+            user = userRepository.getUserByAccount(account);
+        } catch (Exception e) {
+            log.warn("手動處理 {} 查詢帳號失敗，account={}，不影響事件更新", PROCESS_ENABLE_ACCOUNT, account, e);
+            return;
+        }
+        if (user == null) {
+            log.warn("手動處理 {} 查無帳號，account={}，不影響事件更新", PROCESS_ENABLE_ACCOUNT, account);
+            return;
+        }
+        String enabledStatus = authProperties.getPasswordReset().getUnlockedStatus();
+        user.setStatus(enabledStatus);
+        user.setLoginFailCount(0);
+        if (loginStatusService.update(user)) {
+            log.info("手動處理 {} 已啟用帳號並重置錯誤次數，account={}，status={}", PROCESS_ENABLE_ACCOUNT, account, enabledStatus);
+        } else {
+            log.warn("手動處理 {} 回寫帳號狀態失敗，account={}，不影響事件更新", PROCESS_ENABLE_ACCOUNT, account);
+        }
+    }
+
+    private static boolean isEnableAccount(String processMethod) {
+        return processMethod != null && PROCESS_ENABLE_ACCOUNT.equals(processMethod.trim().toUpperCase());
     }
 
     

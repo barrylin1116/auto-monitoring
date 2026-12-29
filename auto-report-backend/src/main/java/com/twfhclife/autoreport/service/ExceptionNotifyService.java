@@ -204,6 +204,7 @@ public class ExceptionNotifyService {
         return switch (actionName.trim().toUpperCase()) {
             case "LOCK_ACCOUNT" -> "鎖定";
             case "DISABLE_ACCOUNT" -> "停用";
+            case "ENABLE_ACCOUNT" -> "啟用";
             default -> "事件觸發";
         };
     }
@@ -215,6 +216,7 @@ public class ExceptionNotifyService {
         return switch (actionName.trim().toUpperCase()) {
             case "LOCK", "LOCK_ACCOUNT" -> "鎖定帳號";
             case "DISABLE", "DISABLE_ACCOUNT" -> "停用帳號";
+            case "ENABLE_ACCOUNT" -> "啟用帳號";
             default -> "無";
         };
     }
