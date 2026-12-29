@@ -175,12 +175,15 @@ public class ExceptionEventService {
         existing.setProcessRemark(processRemark);
         existing.setProcessedAt(processedAt);
 
-        applyAccountStatus(existing, processMethod);
+        if (!applyAccountStatus(existing, processMethod)) {
+            existing.setAccountActionWarning(ExceptionNotifyService.accountActionFailedText(processMethod));
+        }
         return existing;
     }
 
     
-    private void applyAccountStatus(ExceptionEvent event, String processMethod) {
+    /** @return 帳號狀態 API 是否成功；無帳號動作（觀察、其他）時回傳 true */
+    private boolean applyAccountStatus(ExceptionEvent event, String processMethod) {
         String accountStatus = resolveAccountStatus(processMethod);
         String account = event.getAccount();
 
@@ -199,6 +202,7 @@ public class ExceptionEventService {
         }
 
         notifyService.notifyProcessed(event, processMethod, accountApplied);
+        return accountApplied;
     }
 
     /**

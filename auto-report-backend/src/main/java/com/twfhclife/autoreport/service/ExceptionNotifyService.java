@@ -227,14 +227,24 @@ public class ExceptionNotifyService {
         if (!isAccountAction(actionName)) {
             return "無";
         }
-        String action = switch (actionName.trim().toUpperCase()) {
+        return accountApplied ? accountVerb(actionName) + "帳號" : accountActionFailedText(actionName);
+    }
+
+    /** 帳號動作 API 失敗的提示文字（通知信與前端警告共用），例如「帳號停用API異常，請手動停用」；非帳號動作回傳 null。 */
+    public static String accountActionFailedText(String actionName) {
+        if (!isAccountAction(actionName)) {
+            return null;
+        }
+        String action = accountVerb(actionName);
+        return "帳號" + action + "API異常，請手動" + action;
+    }
+
+    private static String accountVerb(String actionName) {
+        return switch (actionName.trim().toUpperCase()) {
             case "LOCK", "LOCK_ACCOUNT" -> "鎖定";
             case "DISABLE", "DISABLE_ACCOUNT" -> "停用";
             default -> "啟用";
         };
-        return accountApplied
-                ? action + "帳號"
-                : "帳號" + action + "API異常，請手動" + action;
     }
 
     private static String formatTime(Long epochMillis) {

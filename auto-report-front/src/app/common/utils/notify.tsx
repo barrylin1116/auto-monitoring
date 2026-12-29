@@ -60,6 +60,18 @@ export const notifyInfo = (text: string, detail?: string) => {
 };
 
 
+export const notifyWarning = (text: string, detail?: string) => {
+  Modal.warning({
+    title: NOTIFY_TITLE,
+    content: renderContent(text, detail),
+    icon: <ExclamationCircleFilled style={{ color: '#faad14' }} />,
+    okText: '確定',
+    okButtonProps: { style: { backgroundColor: GREEN, borderColor: GREEN } },
+    centered: true, width: 520
+  });
+};
+
+
 export const notifyConfirm = (text: string, onOk: () => void | Promise<void>) => {
   Modal.confirm({
     title: NOTIFY_TITLE,

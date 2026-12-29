@@ -25,6 +25,8 @@ export interface ExceptionEvent {
   processedAt?: number | null;
   relatedLogIds?: string[] | null;
   attachments?: ExceptionAttachment[] | null;
+  /** 只在更新回應出現：帳號狀態 API 失敗時的提示文字 */
+  accountActionWarning?: string | null;
 }
 
 

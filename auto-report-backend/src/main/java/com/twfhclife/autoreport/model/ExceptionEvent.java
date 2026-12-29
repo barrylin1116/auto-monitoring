@@ -1,6 +1,7 @@
 package com.twfhclife.autoreport.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -81,4 +82,8 @@ public class ExceptionEvent {
 
     
     private List<ExceptionAttachment> attachments;
+
+    /** 只出現在手動處理（PUT）的回應：帳號狀態 API 失敗時的提示文字，供前端跳出警告；不寫入 OpenSearch。 */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String accountActionWarning;
 }

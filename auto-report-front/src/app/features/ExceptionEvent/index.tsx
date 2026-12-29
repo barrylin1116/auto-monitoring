@@ -22,7 +22,7 @@ import type { ColumnsType } from 'antd/es/table';
 import type { UploadFile } from 'antd/es/upload/interface';
 import { UploadOutlined } from '@ant-design/icons';
 import type { Dayjs } from 'dayjs';
-import { notifyConfirm, notifyError, notifySuccess } from 'app/common/utils/notify';
+import { notifyConfirm, notifyError, notifySuccess, notifyWarning } from 'app/common/utils/notify';
 import { toLabels, toOptions } from 'app/core/services/configService';
 import {
   ExceptionEvent,
@@ -405,6 +405,15 @@ const ExceptionEventPage: React.FC = () => {
     }
   };
 
+  /** 存儲／結案成功後的提示：帳號狀態 API 失敗時改跳警告，提醒手動處理 */
+  const notifyDone = (text: string, accountActionWarning?: string | null) => {
+    if (accountActionWarning) {
+      notifyWarning(`${text}，但${accountActionWarning}`);
+    } else {
+      notifySuccess(text);
+    }
+  };
+
   const handleSave = async () => {
     const id = detail?.id;
     if (!id) return;
@@ -416,11 +425,11 @@ const ExceptionEventPage: React.FC = () => {
     }
     setSaving(true);
     try {
-      await updateExceptionEvent(id, {
+      const result = await updateExceptionEvent(id, {
         ...toProcessPayload(values),
         action: 'SAVE'
       });
-      notifySuccess('處理資訊已存儲');
+      notifyDone('處理資訊已存儲', result?.accountActionWarning);
       await loadList(page, query);
       handleCloseDetail();
     } catch {
@@ -443,12 +452,12 @@ const ExceptionEventPage: React.FC = () => {
       void (async () => {
         setClosing(true);
         try {
-          await updateExceptionEvent(id, {
+          const result = await updateExceptionEvent(id, {
             ...toProcessPayload(values),
             status: 'CLOSED',
             action: 'CLOSE'
           });
-          notifySuccess('已結案');
+          notifyDone('已結案', result?.accountActionWarning);
           await loadList(page, query);
           handleCloseDetail();
         } catch {
