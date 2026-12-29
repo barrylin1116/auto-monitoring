@@ -45,6 +45,21 @@ import LoadingSpinner from 'app/common/components/Spinner/LoadingSpinner';
 
 const PAGE_SIZE = 8;
 
+/** 查詢表單欄位：發生時間用 RangePicker，送出前轉成 epoch 毫秒 */
+type QueryFormValues = Omit<ExceptionEventQuery, 'occurredFrom' | 'occurredTo'> & {
+  occurredRange?: [Dayjs | null, Dayjs | null] | null;
+};
+
+/** 精度到分：起取該分 00.000 秒，迄取該分 59.999 秒 */
+const toQuery = ({ occurredRange, ...rest }: QueryFormValues): ExceptionEventQuery => {
+  const [start, end] = occurredRange || [];
+  return {
+    ...rest,
+    occurredFrom: start ? start.startOf('minute').valueOf() : undefined,
+    occurredTo: end ? end.endOf('minute').valueOf() : undefined
+  };
+};
+
 
 const ATTACHMENT_MAX_SIZE = 10 * 1024 * 1024;
 
@@ -177,7 +192,7 @@ interface ProcessFormValues {
 }
 
 const ExceptionEventPage: React.FC = () => {
-  const [form] = Form.useForm<ExceptionEventQuery>();
+  const [form] = Form.useForm<QueryFormValues>();
   const [processForm] = Form.useForm<ProcessFormValues>();
   const [list, setList] = useState<ExceptionEvent[]>([]);
   const [loading, setLoading] = useState(false);
@@ -242,12 +257,13 @@ const ExceptionEventPage: React.FC = () => {
     
   }, []);
 
-  const handleSearch = async (values: ExceptionEventQuery) => {
-    setQuery(values);
+  const handleSearch = async (values: QueryFormValues) => {
+    const q = toQuery(values);
+    setQuery(q);
     setPage(1);
     setSearching(true);
     try {
-      await loadList(1, values);
+      await loadList(1, q);
     } finally {
       setSearching(false);
     }
@@ -615,6 +631,15 @@ const ExceptionEventPage: React.FC = () => {
           <div className="query-form-row">
             <Form.Item label="帳號" name="account">
               <Input allowClear placeholder="請輸入帳號" />
+            </Form.Item>
+            <Form.Item label="發生時間" name="occurredRange">
+              <DatePicker.RangePicker
+                style={{ width: '100%' }}
+                showTime={{ format: 'HH:mm' }}
+                format="YYYY-MM-DD HH:mm"
+                allowEmpty={[true, true]}
+                placeholder={['開始時間', '結束時間']}
+              />
             </Form.Item>
           </div>
           <div className="query-form-actions">

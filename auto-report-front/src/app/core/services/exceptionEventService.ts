@@ -69,6 +69,10 @@ export interface ExceptionEventQuery {
   riskLevel?: string;
   status?: string;
   account?: string;
+  /** 發生時間起（epoch 毫秒，含） */
+  occurredFrom?: number;
+  /** 發生時間迄（epoch 毫秒，含） */
+  occurredTo?: number;
 }
 
 export const fetchExceptionEvents = async (

@@ -70,10 +70,11 @@ public class ExceptionEventService {
 
     
     public PageResult<ExceptionEvent> findAll(String systemType, String eventType, String riskLevel,
-                                              String status, String account, int page, int size)
+                                              String status, String account,
+                                              Long occurredFrom, Long occurredTo, int page, int size)
             throws IOException {
-        Pair<List<ExceptionEvent>, Long> data =
-                repository.search(systemType, eventType, riskLevel, status, account, page * size, size);
+        Pair<List<ExceptionEvent>, Long> data = repository.search(systemType, eventType, riskLevel, status,
+                account, occurredFrom, occurredTo, page * size, size);
         long total = data.getRight();
         int totalPages = size > 0 ? (int) Math.ceil((double) total / size) : 0;
         return new PageResult<>(data.getLeft(), total, totalPages, page, size);

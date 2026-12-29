@@ -46,8 +46,11 @@ public class ExceptionEventController {
             @RequestParam(required = false) String eventType,
             @RequestParam(required = false) String riskLevel,
             @RequestParam(required = false) String status,
-            @RequestParam(required = false) String account) throws IOException {
-        return service.findAll(systemType, eventType, riskLevel, status, account, page, size);
+            @RequestParam(required = false) String account,
+            @RequestParam(required = false) Long occurredFrom,
+            @RequestParam(required = false) Long occurredTo) throws IOException {
+        return service.findAll(systemType, eventType, riskLevel, status, account,
+                occurredFrom, occurredTo, page, size);
     }
 
     @PutMapping("/{id}")

@@ -32,9 +32,11 @@ public class ExceptionEventRepository {
 
     
     public Pair<List<ExceptionEvent>, Long> search(String systemType, String eventType, String riskLevel,
-                                                   String status, String account, int from, int size)
+                                                   String status, String account,
+                                                   Long occurredFrom, Long occurredTo, int from, int size)
             throws IOException {
-        ObjectNode body = buildQuery(systemType, eventType, riskLevel, status, account, from, size);
+        ObjectNode body = buildQuery(systemType, eventType, riskLevel, status, account,
+                occurredFrom, occurredTo, from, size);
         JsonNode hits;
         try {
             hits = search(body);
@@ -93,14 +95,17 @@ public class ExceptionEventRepository {
     }
 
     private ObjectNode buildQuery(String systemType, String eventType, String riskLevel,
-                                  String status, String account, int from, int size) {
+                                  String status, String account,
+                                  Long occurredFrom, Long occurredTo, int from, int size) {
         ObjectNode root = mapper.createObjectNode();
         ArrayNode filters = root.putObject("query").putObject("bool").putArray("filter");
-        addTerm(filters, "systemType.keyword", systemType);
-        addTerm(filters, "eventType.keyword", eventType);
-        addTerm(filters, "riskLevel.keyword", riskLevel);
-        addTerm(filters, "status.keyword", status);
+        // exception_event 這些欄位本身就是 keyword（見 OpenSearchIndexInitializer），沒有 .keyword 子欄位
+        addTerm(filters, "systemType", systemType);
+        addTerm(filters, "eventType", eventType);
+        addTerm(filters, "riskLevel", riskLevel);
+        addTerm(filters, "status", status);
         addWildcard(filters, "account", account);
+        addRange(filters, "occurredAt", occurredFrom, occurredTo);
         ObjectNode sortField = root.putArray("sort").addObject().putObject("occurredAt");
         sortField.put("order", "desc");
         root.put("from", from);
@@ -113,6 +118,20 @@ public class ExceptionEventRepository {
             return;
         }
         filters.addObject().putObject("term").putObject(field).put("value", value.trim());
+    }
+
+    /** 發生時間區間（epoch 毫秒，含起訖）；兩端都沒給就不加條件。 */
+    private void addRange(ArrayNode filters, String field, Long from, Long to) {
+        if (from == null && to == null) {
+            return;
+        }
+        ObjectNode range = filters.addObject().putObject("range").putObject(field);
+        if (from != null) {
+            range.put("gte", from);
+        }
+        if (to != null) {
+            range.put("lte", to);
+        }
     }
 
     private void addWildcard(ArrayNode filters, String field, String value) {
