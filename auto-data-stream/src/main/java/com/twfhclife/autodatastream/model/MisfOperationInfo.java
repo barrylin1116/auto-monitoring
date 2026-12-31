@@ -15,6 +15,14 @@ public class MisfOperationInfo {
 
     private String account;
 
+    private String name;
+
+    private String channelBranch;
+
+    private String sourceIp;
+
+    private String deviceInfo;
+
     private String operationTime;
 
     private String functionScreen;

@@ -164,6 +164,10 @@ const RELATED_LOG_COLUMNS: Record<string, RelatedLogSpec[]> = {
   ESERVICE_JD_OPERATION: [
     { title: '操作時間', dataIndex: 'operationTime' },
     { title: '帳號', dataIndex: 'account' },
+    { title: '姓名', dataIndex: 'name' },
+    { title: '通路/分支', dataIndex: 'channelBranch' },
+    { title: '來源IP', dataIndex: 'sourceIp' },
+    { title: '狀置資訊', dataIndex: 'deviceInfo' },
     { title: '功能/畫面', dataIndex: 'functionScreen' },
     { title: '操作動作', dataIndex: 'action' },
     { title: '操作結果', dataIndex: 'actionResult', useResultLabel: true },

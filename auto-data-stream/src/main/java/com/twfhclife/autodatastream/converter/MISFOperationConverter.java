@@ -26,6 +26,10 @@ public class MISFOperationConverter implements BizDocumentConverter {
         Map<String, String> attrs = entry.getAttributes();
         MisfOperationInfo info = new MisfOperationInfo();
         info.setAccount(attrs.get(prefix + "account"));
+        info.setName(attrs.get(prefix + "name"));
+        info.setChannelBranch(attrs.get(prefix + "channel_branch"));
+        info.setSourceIp(attrs.get(prefix + "source_ip"));
+        info.setDeviceInfo(attrs.get(prefix + "device_info"));
         info.setOperationTime(attrs.get(prefix + "time"));
         info.setFunctionScreen(attrs.get(prefix + "function_screen"));
         info.setAction(attrs.get(prefix + "action"));

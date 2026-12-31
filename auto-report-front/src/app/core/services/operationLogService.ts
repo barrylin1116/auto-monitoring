@@ -6,6 +6,10 @@ export interface OperationLog {
   id?: string | null;
   systemType?: string | null;
   account?: string | null;
+  name?: string | null;
+  channelBranch?: string | null;
+  sourceIp?: string | null;
+  deviceInfo?: string | null;
   operationTime?: string | null;
   functionScreen?: string | null;
   action?: string | null;

@@ -83,6 +83,10 @@ const OperationLogDetailPage: React.FC = () => {
 
   const columns: ColumnsType<OperationLog> = [
     { title: '帳號', dataIndex: 'account', key: 'account', width: 150, render: (v) => v || '-' },
+    { title: '姓名', dataIndex: 'name', key: 'name', width: 120, render: (v) => v || '-' },
+    { title: '通路/分支', dataIndex: 'channelBranch', key: 'channelBranch', width: 180, ellipsis: true, render: (v) => v || '-' },
+    { title: '來源IP', dataIndex: 'sourceIp', key: 'sourceIp', width: 130, render: (v) => v || '-' },
+    { title: '狀置資訊', dataIndex: 'deviceInfo', key: 'deviceInfo', width: 220, ellipsis: true, render: (v) => v || '-' },
     {
       title: '操作時間',
       dataIndex: 'operationTime',

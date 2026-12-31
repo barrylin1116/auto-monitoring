@@ -63,10 +63,14 @@ app:
               sourceArea: misf.force-login.source_area
               deviceInfo: misf.force-login.device_info
               loginMethod: misf.force-login.login_method
-          - pattern: '帳號[:：]\s*(?<account>[^,，]+)\s*[,，]\s*操作地址[:：]\s*(?<url>[^,，]+)\s*[,，]\s*操作[时時]間[:：]\s*(?<operationTime>\d{4}[-/]\d{2}[-/]\d{2} \d{2}:\d{2}:\d{2})\s*[,，]\s*功能/[画畫]面[:：]\s*(?<functionScreen>[^,，]+)\s*[,，]\s*操作[动動]作[:：]\s*(?<action>[^,，]+)\s*[,，]\s*操作[结結]果[:：]\s*(?<actionResult>[^,，]+)\s*[,，]\s*操作[内內]容[:：]\s*(?<actionContent>\{[\s\S]*\})\s*$'
+          - pattern: '帳號[:：]\s*(?<account>.*?)\s*[,，]\s*姓名[:：]\s*(?<name>.*?)\s*[,，]\s*通路/分支[:：]\s*(?<branch>.*?)\s*[,，]\s*來源IP[:：]\s*(?<sourceIp>.*?)\s*[,，]\s*狀置資訊[:：]\s*(?<deviceInfo>.*?)\s*[,，]\s*操作地址[:：]\s*(?<url>.*?)\s*[,，]\s*操作[时時]間[:：]\s*(?<operationTime>\d{4}[-/]\d{2}[-/]\d{2} \d{2}:\d{2}:\d{2})\s*[,，]\s*功能/[画畫]面[:：]\s*(?<functionScreen>.*?)\s*[,，]\s*操作[动動]作[:：]\s*(?<action>.*?)\s*[,，]\s*操作[结結]果[:：]\s*(?<actionResult>.*?)\s*[,，]\s*操作[内內]容[:：]\s*(?<actionContent>\{[\s\S]*\})\s*$'
             biz-name: MISF_OPERATION
             fields:
               account: misf.operation.account
+              name: misf.operation.name
+              branch: misf.operation.channel_branch
+              sourceIp: misf.operation.source_ip
+              deviceInfo: misf.operation.device_info
               operationTime: misf.operation.time
               functionScreen: misf.operation.function_screen
               url: misf.operation.url
@@ -104,10 +108,14 @@ app:
               sourceArea: eservice_jd.login.source_area
               deviceInfo: eservice_jd.login.device_info
               loginMethod: eservice_jd.login.login_method
-          - pattern: '帳號[:：]\s*(?<account>[^,，]+)\s*[,，]\s*操作地址[:：]\s*(?<url>[^,，]+)\s*[,，]\s*操作[时時]間[:：]\s*(?<operationTime>\d{4}[-/]\d{2}[-/]\d{2} \d{2}:\d{2}:\d{2})\s*[,，]\s*功能/[画畫]面[:：]\s*(?<functionScreen>[^,，]+)\s*[,，]\s*操作[动動]作[:：]\s*(?<action>[^,，]+)\s*[,，]\s*操作[结結]果[:：]\s*(?<actionResult>[^,，]+)\s*[,，]\s*操作[内內]容[:：]\s*(?<actionContent>\{[\s\S]*\})\s*$'
+          - pattern: '帳號[:：]\s*(?<account>.*?)\s*[,，]\s*姓名[:：]\s*(?<name>.*?)\s*[,，]\s*通路/分支[:：]\s*(?<branch>.*?)\s*[,，]\s*來源IP[:：]\s*(?<sourceIp>.*?)\s*[,，]\s*狀置資訊[:：]\s*(?<deviceInfo>.*?)\s*[,，]\s*操作地址[:：]\s*(?<url>.*?)\s*[,，]\s*操作[时時]間[:：]\s*(?<operationTime>\d{4}[-/]\d{2}[-/]\d{2} \d{2}:\d{2}:\d{2})\s*[,，]\s*功能/[画畫]面[:：]\s*(?<functionScreen>.*?)\s*[,，]\s*操作[动動]作[:：]\s*(?<action>.*?)\s*[,，]\s*操作[结結]果[:：]\s*(?<actionResult>.*?)\s*[,，]\s*操作[内內]容[:：]\s*(?<actionContent>\{[\s\S]*\})\s*$'
             biz-name: ESERVICE_JD_OPERATION
             fields:
               account: eservice_jd.operation.account
+              name: eservice_jd.operation.name
+              branch: eservice_jd.operation.channel_branch
+              sourceIp: eservice_jd.operation.source_ip
+              deviceInfo: eservice_jd.operation.device_info
               operationTime: eservice_jd.operation.time
               functionScreen: eservice_jd.operation.function_screen
               url: eservice_jd.operation.url

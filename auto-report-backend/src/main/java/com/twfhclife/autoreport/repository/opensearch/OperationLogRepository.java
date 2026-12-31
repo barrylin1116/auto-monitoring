@@ -57,6 +57,10 @@ public class OperationLogRepository {
         record.setId(id);
         record.setSystemType(systemType);
         record.setAccount(first(source, "account", attributes, prefix + "account"));
+        record.setName(first(source, "name", attributes, prefix + "name"));
+        record.setChannelBranch(first(source, "channelBranch", attributes, prefix + "channel_branch"));
+        record.setSourceIp(first(source, "sourceIp", attributes, prefix + "source_ip"));
+        record.setDeviceInfo(first(source, "deviceInfo", attributes, prefix + "device_info"));
         record.setOperationTime(first(source, "operationTime", attributes, prefix + "time"));
         record.setFunctionScreen(first(source, "functionScreen", attributes, prefix + "function_screen"));
         record.setAction(first(source, "action", attributes, prefix + "action"));

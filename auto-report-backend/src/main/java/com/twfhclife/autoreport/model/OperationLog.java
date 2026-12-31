@@ -22,6 +22,22 @@ public class OperationLog {
     private String account;
 
     
+    @JsonProperty("name")
+    private String name;
+
+    
+    @JsonProperty("channelBranch")
+    private String channelBranch;
+
+    
+    @JsonProperty("sourceIp")
+    private String sourceIp;
+
+    
+    @JsonProperty("deviceInfo")
+    private String deviceInfo;
+
+    
     @JsonProperty("operationTime")
     private String operationTime;
 

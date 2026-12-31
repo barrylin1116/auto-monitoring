@@ -135,6 +135,10 @@ public class OpenSearchIndexInitializer implements ApplicationRunner {
               "mappings": {
                 "properties": {
                   "account":        { "type": "keyword" },
+                  "name":           { "type": "keyword" },
+                  "channelBranch":  { "type": "keyword" },
+                  "sourceIp":       { "type": "keyword" },
+                  "deviceInfo":     { "type": "keyword" },
                   "operationTime":  { "type": "keyword" },
                   "functionScreen": { "type": "keyword" },
                   "action":         { "type": "keyword" },
